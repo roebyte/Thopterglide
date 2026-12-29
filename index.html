@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>THOPTER GLIDE — Flucht über Arrakis</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Edge warning glow when the Coriolis storm is close -->
+    <div id="storm-vignette" class="storm-vignette"></div>
+
+    <!-- Top Flight HUD -->
+    <header id="hud" class="hud">
+      <div class="hud-left">
+        <div class="hud-pill hud-distance">
+          <span class="hud-label">DISTANZ</span>
+          <span id="hud-dist" class="hud-value">0 m</span>
+        </div>
+        <div class="hud-pill hud-best">
+          <span class="hud-label">BEST</span>
+          <span id="hud-best" class="hud-value">0 m</span>
+        </div>
+        <div class="hud-pill hud-speed">
+          <span class="hud-label">TEMPO</span>
+          <span id="hud-speed" class="hud-value">0 km/h</span>
+        </div>
+      </div>
+
+      <div class="hud-center">
+        <div class="storm-bar-wrap">
+          <div class="storm-bar-top">
+            <span id="hud-biome" class="biome-tag">Erg von Arrakeen</span>
+            <span id="hud-storm-gap" class="storm-gap">Sturm: -- m</span>
+          </div>
+          <div class="storm-track">
+            <div id="storm-fill" class="storm-fill"></div>
+            <div id="storm-best-pin" class="storm-best-pin" title="Bestmarke"></div>
+            <div id="storm-player-pin" class="storm-player-pin"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <div class="hud-pill hud-spice">
+          <span class="hud-label">SPICE</span>
+          <span id="hud-spice" class="hud-value">✦ 0</span>
+        </div>
+        <div id="hud-combo-wrap" class="hud-pill hud-combo hidden">
+          <span class="hud-label">KOMBO</span>
+          <span id="hud-combo" class="hud-value">x1</span>
+        </div>
+        <div id="hud-flap-wrap" class="hud-pill hud-flap" title="Not-Flügelschlag (Leertaste / Klick im Flug) • 3 Windzellen = +1">
+          <span class="hud-label">FLÜGEL</span>
+          <span id="hud-flaps" class="hud-pips"></span>
+          <span id="hud-flap-charge" class="flap-charge-bar"></span>
+        </div>
+        <div id="hud-shield-wrap" class="hud-pill hud-shield hidden" title="Holtzman-Schild">
+          <span class="hud-label">SCHILD</span>
+          <span id="hud-shields" class="hud-pips"></span>
+        </div>
+        <button id="btn-mute" class="icon-btn" title="Ton an/aus (M)" aria-label="Ton umschalten">🔊</button>
+        <button id="btn-restart-hud" class="icon-btn" title="Schnell-Neustart (R)" aria-label="Neustart">↻</button>
+      </div>
+    </header>
+
+    <!-- Storm Proximity Warning Badge -->
+    <div id="storm-warning" class="storm-warning hidden">
+      <span class="warn-dot"></span>
+      <span>CORIOLIS-STURM NAHT!</span>
+    </div>
+
+    <!-- Active Buff Banner -->
+    <div id="buff-bar" class="buff-bar">
+      <span id="buff-trance" class="buff-chip buff-spice hidden">✧ SPICE-TRANCE</span>
+      <span id="buff-worm" class="buff-chip buff-worm hidden">◈ SHAI-HULUD RITT</span>
+      <span id="buff-carryall" class="buff-chip buff-carryall hidden">◈ CARRYALL-SCHLEUDER</span>
+      <span id="buff-special" class="buff-chip buff-special hidden">⚡ SPEZIAL-ZONE: DÜNEN-CHAOS!</span>
+      <span id="buff-dive" class="buff-chip buff-dive hidden">⬇ STURZFLUG</span>
+    </div>
+
+    <!-- Compact Start / Launch Overlay -->
+    <section id="launch-overlay" class="launch-overlay">
+      <div class="title-card">
+        <div class="title-eyebrow">ARRAKIS • NOTSTART</div>
+        <h1 class="game-title">THOPTER <span>GLIDE</span></h1>
+        <p class="title-sub">Der Motor ist hinüber! Rutsche auf dem Bauch über Dünen &amp; Gewürzfelder, reite Sandwürmer und lass den Sturm gemütlich hinter dir.</p>
+        <div class="controls-hint">LMB / <kbd>Leertaste</kbd>: Abschuss &amp; Flügel · RMB / <kbd>↓</kbd> / <kbd>S</kbd>: Sturzflug (Nase neigen)</div>
+        <div class="title-actions">
+          <button id="btn-open-workshop" class="btn btn-secondary">
+            <span>⚙ Werkstatt</span>
+            <span id="badge-upgrade-avail" class="btn-badge hidden">!</span>
+          </button>
+          <button id="btn-open-codex" class="btn btn-secondary">
+            <span>✦ Kodex</span>
+            <span id="codex-counter" class="btn-meta">0/14</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="aim-prompt" class="aim-prompt">
+        <div id="aim-step-badge" class="aim-step-badge">1 / 2</div>
+        <div class="aim-prompt-text">
+          <strong id="aim-title">WINKEL EINSTELLEN</strong>
+          <span id="aim-desc">Klick oder <kbd>LEERTASTE</kbd>, um den Abschusswinkel zu fixieren</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Run Summary & Quick Upgrade Modal -->
+    <section id="summary-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="summary-heading">
+      <div class="modal-card summary-card">
+        <div class="modal-header">
+          <div>
+            <div id="summary-eyebrow" class="modal-eyebrow">VOM STURM VERSCHLUCKT</div>
+            <h2 id="summary-heading">Flugbericht</h2>
+          </div>
+          <div id="summary-record-badge" class="record-badge hidden">★ NEUE BESTMARKE!</div>
+        </div>
+
+        <div class="summary-stats">
+          <div class="stat-box stat-primary">
+            <span class="stat-label">Distanz</span>
+            <span id="sum-dist" class="stat-value">0 m</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Bestmarke</span>
+            <span id="sum-best" class="stat-value">0 m</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Max. Tempo</span>
+            <span id="sum-speed" class="stat-value">0 km/h</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Beste Kombo</span>
+            <span id="sum-combo" class="stat-value">x1</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Interaktionen</span>
+            <span id="sum-hits" class="stat-value">0</span>
+          </div>
+          <div class="stat-box stat-spice">
+            <span class="stat-label">Spice gesammelt</span>
+            <span id="sum-spice-run" class="stat-value">+0 ✦</span>
+          </div>
+        </div>
+
+        <div class="summary-shop-header">
+          <h3>⚙ Werkstatt — Verbessere deinen Thopter</h3>
+          <span class="wallet-pill">Vorrat: <strong id="sum-wallet">✦ 0</strong></span>
+        </div>
+        <div id="summary-upgrades" class="upgrades-grid"></div>
+
+        <div class="modal-footer">
+          <button id="btn-summary-codex" class="btn btn-secondary">✦ Arrakis-Kodex</button>
+          <button id="btn-play-again" class="btn btn-primary">
+            <span>NOCHMAL FLIEGEN</span>
+            <kbd>R</kbd>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Standalone Workshop Modal -->
+    <section id="workshop-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="workshop-heading">
+      <div class="modal-card">
+        <div class="modal-header">
+          <div>
+            <div class="modal-eyebrow">SIETCH-HANGAR</div>
+            <h2 id="workshop-heading">Thopter-Werkstatt</h2>
+          </div>
+          <div class="wallet-pill">Spice: <strong id="workshop-wallet">✦ 0</strong></div>
+        </div>
+        <p class="modal-lead">Investiere gesammeltes Melange in Triebwerk, Libellen-Flügel, Gleit-Rumpf und Schutzsysteme.</p>
+        <div id="workshop-upgrades" class="upgrades-grid"></div>
+        <div class="modal-footer modal-footer-split">
+          <button id="btn-reset-save" class="btn btn-ghost">↺ Spielstand zurücksetzen</button>
+          <button id="btn-close-workshop" class="btn btn-primary">ZURÜCK ZUM START</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Arrakis Codex Modal -->
+    <section id="codex-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="codex-heading">
+      <div class="modal-card codex-card">
+        <div class="modal-header">
+          <div>
+            <div class="modal-eyebrow">FELDDATENBANK</div>
+            <h2 id="codex-heading">Arrakis-Kodex</h2>
+          </div>
+          <div class="wallet-pill">Entdeckt: <strong id="codex-progress">0 / 14</strong></div>
+        </div>
+        <p class="modal-lead">Jede Begegnung in der Wüste wird automatisch gespeichert. Kannst du alle Phänomene entdecken?</p>
+        <div id="codex-grid" class="codex-grid"></div>
+        <div class="modal-footer">
+          <button id="btn-close-codex" class="btn btn-primary">SCHLIESSEN</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="src/config.js"></script>
+  <script src="src/audio.js"></script>
+  <script src="src/terrain.js"></script>
+  <script src="src/particles.js"></script>
+  <script src="src/entities.js"></script>
+  <script src="src/renderer.js"></script>
+  <script src="src/game.js"></script>
+  <script src="src/main.js"></script>
+</body>
+</html>

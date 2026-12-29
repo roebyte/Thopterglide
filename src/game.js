@@ -1,0 +1,1141 @@
+(function () {
+  window.TG = window.TG || {};
+  const { CONFIG, Audio, Terrain, Particles, EntityManager } = window.TG;
+
+  function clamp(v, min, max) {
+    return v < min ? min : v > max ? max : v;
+  }
+
+  function pick(arr) {
+    return arr[Math.floor(Math.random() * arr.length)];
+  }
+
+  class Game {
+    constructor(onUIUpdate) {
+      this.onUIUpdate = onUIUpdate || (() => {});
+      this.save = window.TG.loadSave();
+      Audio.setMuted(this.save.muted);
+
+      this.terrain = new Terrain(Date.now() * 0.001);
+      this.particles = new Particles();
+      this.entities = new EntityManager(this.terrain);
+
+      this.time = 0;
+      this.hitStop = 0;
+      this.shake = 0;
+      this.camera = { x: 220, y: -120, zoom: 0.92 };
+      this.resetRun(false);
+    }
+
+    getUpgradeLevel(id) {
+      return Number(this.save.upgrades[id]) || 0;
+    }
+
+    getLaunchSpeed(powerNorm) {
+      const lv = this.getUpgradeLevel('booster');
+      const minSpd = CONFIG.BASE_LAUNCH_MIN + lv * 35;
+      const maxSpd = CONFIG.BASE_LAUNCH_MAX + lv * 95;
+      return minSpd + (maxSpd - minSpd) * clamp(powerNorm, 0, 1);
+    }
+
+    getPerfectThreshold() {
+      const lv = this.getUpgradeLevel('booster');
+      return Math.max(0.76, 0.90 - lv * 0.025);
+    }
+
+    resetRun(newSeed = true) {
+      if (newSeed) {
+        this.terrain.reset(Math.random() * 10000);
+      } else {
+        this.terrain.reset(this.terrain.seed);
+      }
+      this.particles.reset();
+      this.entities.reset();
+
+      const startY = this.terrain.getY(CONFIG.LAUNCH_X) - 18;
+      this.state = 'aim_angle'; // aim_angle | aim_power | launching | flying | worm_ride | carryall_swing | engulfed | summary
+      this.aimPhase = 0;
+      this.aimAngleDeg = 32;
+      this.aimPower = 0.25;
+      this.powerDir = 1;
+
+      this.player = {
+        x: CONFIG.LAUNCH_X,
+        y: startY,
+        vx: 0,
+        vy: 0,
+        angle: -0.22,
+        onGround: true,
+        wasOnGround: true,
+        lastSlope: 0,
+        flapAnim: 0,
+        diveLerp: 0,
+        stallTimer: 0
+      };
+
+      this.isDiving = false;
+
+      this.stormX = CONFIG.STORM_START_X;
+      this.elapsed = 0;
+      this.launchFlameTimer = 0;
+      this.spiceTranceTimer = 0;
+      this.hitStop = 0;
+      this.shake = 0;
+      this.engulfTimer = 0;
+      this.crashTimer = 0;
+      this.endReason = 'storm';
+      this.quicksandTimer = 0;
+
+      // Active ride references
+      this.activeWorm = null;
+      this.wormRideTimer = 0;
+      this.activeCarryall = null;
+      this.carryallTimer = 0;
+
+      // Run stats
+      this.distance = 0;
+      this.maxSpeedKmh = 0;
+      this.spiceThisRun = 0;
+      this.combo = 1;
+      this.comboTimer = 0;
+      this.bestCombo = 1;
+      this.interactionsHit = 0;
+      this.isNewRecord = false;
+      this.announcedRecord = false;
+      this.lastZoneType = 'sand';
+      this.dustTimer = 0;
+      this.spiceFieldTickTimer = 0;
+      this.spiceFieldPopupCount = 0;
+      this.inSpecialZone = false;
+
+      // Charges from upgrades
+      this.maxFlaps = 1 + this.getUpgradeLevel('flaps');
+      this.flapsRemaining = this.maxFlaps;
+      this.flapChargeProgress = 0;
+      this.shieldCharges = this.getUpgradeLevel('shield');
+
+      this.camera.x = CONFIG.LAUNCH_X + 220;
+      this.camera.y = startY - 40;
+      this.camera.zoom = 0.92;
+
+      this.onUIUpdate('reset');
+    }
+
+    discover(codexId) {
+      if (!codexId) return;
+      if (!this.save.codex.includes(codexId)) {
+        this.save.codex.push(codexId);
+        window.TG.persistSave(this.save);
+        const entry = window.TG.CODEX.find((c) => c.id === codexId);
+        if (entry) {
+          this.particles.spawnCallout(this.player.x, this.player.y - 68, `KODEX: ${entry.name.toUpperCase()}`, entry.color, 0.85, 1.5);
+        }
+        this.onUIUpdate('codex');
+      }
+    }
+
+    buyUpgrade(id) {
+      const u = window.TG.UPGRADES.find((item) => item.id === id);
+      if (!u) return false;
+      const lv = this.getUpgradeLevel(id);
+      if (lv >= u.maxLevel) return false;
+      const cost = window.TG.getUpgradeCost(id, lv);
+      if (this.save.spice < cost) return false;
+
+      this.save.spice -= cost;
+      this.save.upgrades[id] = lv + 1;
+      window.TG.persistSave(this.save);
+      Audio.playSpiceCollect(lv + 3);
+
+      // Reflect immediately if still on the launch cliff
+      if (this.state === 'aim_angle' || this.state === 'aim_power') {
+        this.maxFlaps = 1 + this.getUpgradeLevel('flaps');
+        this.flapsRemaining = this.maxFlaps;
+        this.shieldCharges = this.getUpgradeLevel('shield');
+      }
+      this.onUIUpdate('upgrade');
+      return true;
+    }
+
+    resetSave() {
+      this.save = window.TG.defaultSave();
+      window.TG.persistSave(this.save);
+      Audio.setMuted(this.save.muted);
+      this.resetRun(true);
+    }
+
+    toggleMute() {
+      this.save.muted = !this.save.muted;
+      Audio.setMuted(this.save.muted);
+      window.TG.persistSave(this.save);
+      this.onUIUpdate('mute');
+    }
+
+    handleAction() {
+      Audio.unlock();
+      if (this.state === 'aim_angle') {
+        this.state = 'aim_power';
+        this.aimPower = 0.2;
+        this.powerDir = 1;
+        Audio.playLock();
+        this.onUIUpdate('state');
+        return;
+      }
+
+      if (this.state === 'aim_power') {
+        this._launch();
+        return;
+      }
+
+      // Clutch mid-air OR ground-escape wing flap (even inside quicksand!)
+      if ((this.state === 'flying' || this.state === 'launching') && this.flapsRemaining > 0) {
+        this.flapsRemaining -= 1;
+        this.player.vy = Math.min(this.player.vy - 245, -310);
+        this.player.vx = Math.max(this.player.vx + 95, 340);
+        this.player.onGround = false;
+        this.player.stallTimer = 0;
+        this.quicksandTimer = 0;
+        this.player.flapAnim = 0.45;
+        Audio.playWingFlap();
+        this.particles.spawnRing(this.player.x, this.player.y + 8, 10, 56, '#fde68a', 0.3, 3);
+        this.particles.burstSparks(this.player.x, this.player.y + 10, '#fde68a', 10);
+        this.particles.spawnCallout(this.player.x, this.player.y - 34, 'NOT-FLÜGELSCHLAG!', '#fde68a', 0.92);
+        this.onUIUpdate('hud');
+      }
+    }
+
+    setDiving(active) {
+      this.isDiving = Boolean(active);
+    }
+
+    handleCancel() {
+      if (this.state === 'aim_power') {
+        this.state = 'aim_angle';
+        this.onUIUpdate('state');
+      }
+    }
+
+    _launch() {
+      const perfThreshold = this.getPerfectThreshold();
+      const isPerfect = this.aimPower >= perfThreshold;
+      const mult = isPerfect ? 1.25 : 1.0;
+      const speed = this.getLaunchSpeed(this.aimPower) * mult;
+      const rad = (this.aimAngleDeg * Math.PI) / 180;
+
+      this.player.vx = Math.cos(rad) * speed;
+      this.player.vy = -Math.sin(rad) * speed;
+      this.player.onGround = false;
+      this.player.wasOnGround = false;
+      this.player.angle = -rad;
+      this.state = 'flying';
+      this.launchFlameTimer = isPerfect ? 0.9 : 0.48;
+      this.elapsed = 0;
+
+      Audio.playLaunch(isPerfect);
+      this.particles.burstSand(this.player.x - 10, this.player.y + 12, 24, -1, 290);
+      if (isPerfect) {
+        this.hitStop = 0.055;
+        this.shake = 12;
+        this.particles.spawnRing(this.player.x, this.player.y, 14, 130, '#fef08a', 0.5, 6);
+        this.particles.spawnCallout(this.player.x + 25, this.player.y - 54, pick(['PERFEKTE ZÜNDUNG! +25%', 'VOLLGAS, BABY! +25%', 'TURBO-SCHUBS! +25%']), '#fef08a', 1.2, 1.5);
+        this._awardSpice(4);
+      } else {
+        this.shake = 6;
+        this.particles.spawnCallout(this.player.x + 20, this.player.y - 46, pick(['UND LOS!', 'HUIIIII!', 'FESTHALTEN!']), '#ffd37a', 1.0, 1.0);
+      }
+      this.onUIUpdate('state');
+    }
+
+    _bumpCombo(extraSpice = 0) {
+      this.combo = this.comboTimer > 0 ? Math.min(12, this.combo + 1) : 1;
+      this.comboTimer = CONFIG.COMBO_WINDOW;
+      this.bestCombo = Math.max(this.bestCombo, this.combo);
+      this.interactionsHit += 1;
+      if (extraSpice > 0) this._awardSpice(extraSpice * (1 + Math.min(4, this.combo - 1) * 0.12));
+    }
+
+    _triggerCrash(reason, text, color = '#fca5a5') {
+      if (this.state === 'crashed' || this.state === 'engulfed' || this.state === 'summary') return;
+      this.isDiving = false;
+      this.state = 'crashed';
+      this.endReason = reason;
+      this.crashTimer = 0.85;
+      this.combo = 1;
+      this.comboTimer = 0;
+      this.shake = reason === 'quicksand' ? 9 : 18;
+      this.hitStop = reason === 'quicksand' ? 0 : 0.06;
+      if (reason === 'quicksand') {
+        Audio.playBounce(0.7);
+        this.particles.burstSand(this.player.x, this.player.y + 10, 22, 0, 140);
+      } else {
+        Audio.playExplosion();
+        this.particles.burstExplosion(this.player.x, this.player.y, 28);
+      }
+      this.particles.spawnCallout(this.player.x, this.player.y - 54, text, color, 1.2, 1.35);
+      this.onUIUpdate('hud');
+    }
+
+    _awardSpice(amount) {
+      const gained = Math.max(1, Math.round(amount));
+      this.spiceThisRun += gained;
+      this.save.spice += gained;
+    }
+
+    update(rawDt) {
+      const dt = Math.min(0.033, Math.max(0.001, rawDt));
+      this.time += dt;
+
+      if (this.shake > 0) this.shake = Math.max(0, this.shake - dt * 28);
+      if (this.hitStop > 0) {
+        this.hitStop -= dt;
+        this.particles.update(dt * 0.35);
+        return;
+      }
+
+      if (this.state === 'aim_angle') {
+        this.aimPhase += dt * CONFIG.AIM_ANGLE_SPEED;
+        const norm = 0.5 + 0.5 * Math.sin(this.aimPhase);
+        this.aimAngleDeg = CONFIG.MIN_ANGLE_DEG + norm * (CONFIG.MAX_ANGLE_DEG - CONFIG.MIN_ANGLE_DEG);
+        this.player.angle = -(this.aimAngleDeg * Math.PI) / 180 * 0.55;
+        this._updateCamera(dt);
+        this.particles.update(dt);
+        Audio.updateContinuous(0, false, 40, false);
+        return;
+      }
+
+      if (this.state === 'aim_power') {
+        this.aimPower += this.powerDir * CONFIG.AIM_POWER_SPEED * dt;
+        if (this.aimPower >= 1) {
+          this.aimPower = 1;
+          this.powerDir = -1;
+          Audio.playAimTick(true);
+        } else if (this.aimPower <= 0.18) {
+          this.aimPower = 0.18;
+          this.powerDir = 1;
+          Audio.playAimTick(false);
+        }
+        this._updateCamera(dt);
+        this.particles.update(dt);
+        Audio.updateContinuous(0, false, 40, false);
+        return;
+      }
+
+      if (this.state === 'summary') {
+        this.particles.update(dt);
+        Audio.updateContinuous(0, false, 0, false);
+        return;
+      }
+
+      if (this.state === 'crashed') {
+        this.crashTimer -= dt;
+        if (this.endReason === 'quicksand') {
+          this.player.vx *= 0.82;
+          this.player.vy = 28;
+          this.player.y += this.player.vy * dt;
+          this.particles.spawnDustTrail(this.player.x, this.player.y, 0, -25, '#b45309');
+        } else {
+          this.player.vx *= 0.88;
+          this.player.vy += 320 * dt;
+          this.player.x += this.player.vx * dt;
+          const gy = this.terrain.getY(this.player.x) - 10;
+          if (this.player.y < gy) {
+            this.player.y += this.player.vy * dt;
+            this.player.angle += dt * 5.2;
+          } else {
+            this.player.y = gy;
+            this.player.vy = 0;
+          }
+          if (Math.random() < 0.65) {
+            this.particles.spawnDustTrail(this.player.x, this.player.y - 4, -20, -45, 'rgba(60,40,30,0.65)');
+          }
+        }
+        this.particles.update(dt);
+        this._updateCamera(dt);
+        if (this.crashTimer <= 0) {
+          this._finishRun();
+        }
+        return;
+      }
+
+      if (this.state === 'engulfed') {
+        this.engulfTimer -= dt;
+        this.stormX += 420 * dt;
+        this.player.vx *= 0.92;
+        this.player.vy *= 0.92;
+        this.player.angle += dt * 4;
+        this.particles.spawnDustTrail(this.player.x, this.player.y, -240, -60, '#d97706');
+        this.particles.update(dt);
+        this._updateCamera(dt);
+        if (this.engulfTimer <= 0) {
+          this._finishRun();
+        }
+        return;
+      }
+
+      // Active run timers
+      this.elapsed += dt;
+      if (this.launchFlameTimer > 0) this.launchFlameTimer = Math.max(0, this.launchFlameTimer - dt);
+      if (this.spiceTranceTimer > 0) this.spiceTranceTimer = Math.max(0, this.spiceTranceTimer - dt);
+      if (this.spiceFieldTickTimer > 0) this.spiceFieldTickTimer = Math.max(0, this.spiceFieldTickTimer - dt);
+      if (this.player.flapAnim > 0) this.player.flapAnim = Math.max(0, this.player.flapAnim - dt);
+      if (this.comboTimer > 0) {
+        this.comboTimer -= dt;
+        if (this.comboTimer <= 0) this.combo = 1;
+      }
+      const curChunk = Math.max(0, Math.floor(this.player.x / CONFIG.CHUNK_SIZE));
+      this.inSpecialZone = this.terrain.isSpecialChunk(curChunk);
+
+      // Ensure procedural world extends ahead
+      this.terrain.ensureGenerated(this.player.x + 2800);
+      this.entities.ensureGenerated(this.player.x + 2800);
+      this.entities.update(dt, this.player.x);
+
+      // Update active flight/ride state
+      if (this.state === 'worm_ride') {
+        this._updateWormRide(dt);
+      } else if (this.state === 'carryall_swing') {
+        this._updateCarryallSwing(dt);
+      } else {
+        this._updateFlightPhysics(dt);
+        this._checkEntityCollisions();
+      }
+
+      // Track distance, record, speed
+      const curDist = Math.max(0, this.player.x / CONFIG.PIXELS_PER_METER);
+      if (curDist > this.distance) this.distance = curDist;
+      const spdKmh = Math.hypot(this.player.vx, this.player.vy) * CONFIG.SPEED_TO_KMH;
+      if (spdKmh > this.maxSpeedKmh) this.maxSpeedKmh = spdKmh;
+
+      if (this.save.bestDistance > 20 && this.distance > this.save.bestDistance && !this.announcedRecord) {
+        this.announcedRecord = true;
+        this.isNewRecord = true;
+        Audio.playNewRecord();
+        this.particles.spawnCallout(this.player.x, this.player.y - 62, '★ NEUE BESTMARKE! ★', '#fef08a', 1.25, 1.8);
+      }
+
+      // Advance the Coriolis sandstorm
+      this._updateStorm(dt);
+
+      // Prune old entities far behind storm
+      const pruneX = this.stormX - 900;
+      this.terrain.pruneBehind(pruneX);
+      this.entities.pruneBehind(pruneX);
+
+      // Trail particles
+      this.dustTimer -= dt;
+      if (this.dustTimer <= 0) {
+        if (this.spiceTranceTimer > 0) {
+          this.particles.spawnDustTrail(this.player.x - 18, this.player.y, -this.player.vx, -this.player.vy, '#c084fc');
+          this.dustTimer = 0.03;
+        } else if (this.player.onGround && Math.abs(this.player.vx) > 90) {
+          const surf = this.terrain.getSurfaceType(this.player.x);
+          const col = surf === 'glass' ? '#7dd3fc' : surf === 'spice_field' ? '#c084fc' : surf === 'quicksand' ? '#92400e' : '#f3cb8f';
+          this.particles.spawnDustTrail(this.player.x - 10, this.player.y + 10, -this.player.vx, -40, col);
+          if (Math.abs(this.player.vx) > 260 && Math.random() < 0.45) {
+            this.particles.spawn({
+              x: this.player.x - 4,
+              y: this.player.y + 11,
+              vx: -this.player.vx * 0.35 - Math.random() * 80,
+              vy: -55 - Math.random() * 90,
+              size: 2.2,
+              endSize: 0.4,
+              color: surf === 'glass' ? '#e0f2fe' : '#fde047',
+              life: 0.22,
+              gravity: 340,
+              glow: true
+            });
+          }
+          this.dustTimer = 0.025;
+        } else if (Math.random() < 0.4) {
+          // Subtle damaged-engine smoke puff
+          this.particles.spawnDustTrail(this.player.x - 24, this.player.y, -40, -15, 'rgba(120,100,85,0.45)');
+          this.dustTimer = 0.06;
+        }
+      }
+
+      this.particles.update(dt);
+      this._updateCamera(dt);
+
+      const stormDistMeters = Math.max(0, (this.player.x - this.stormX) / CONFIG.PIXELS_PER_METER);
+      Audio.updateContinuous(Math.hypot(this.player.vx, this.player.vy), this.player.onGround, stormDistMeters, true);
+      this.onUIUpdate('hud');
+    }
+
+    _updateFlightPhysics(dt) {
+      const p = this.player;
+      const wingsLv = this.getUpgradeLevel('wings');
+      const skidsLv = this.getUpgradeLevel('skids');
+      const steps = 2;
+      const sdt = dt / steps;
+
+      const diving = this.isDiving && this.state === 'flying';
+      p.diveLerp += ((diving ? 1 : 0) - p.diveLerp) * Math.min(1, dt * 12);
+
+      for (let s = 0; s < steps; s++) {
+        const gravScale = this.spiceTranceTimer > 0 ? 0.58 : 1.0;
+        let ax = 0;
+        let ay = CONFIG.GRAVITY * gravScale;
+
+        // Aerodynamic glide lift (suppressed sharply while Nose-Diving!)
+        if (!p.onGround && p.vx > 140) {
+          const liftBonus = 1 + wingsLv * 0.16;
+          const glideFactor = p.vy > 0 ? 0.24 : 0.07;
+          const diveSuppress = diving ? 0.15 : 1.0;
+          ay -= Math.min(275 * liftBonus, p.vx * glideFactor * liftBonus) * diveSuppress;
+          if (p.vy > 40 && !diving) {
+            ax += Math.min(115, p.vy * 0.12 * (1 + wingsLv * 0.1));
+          }
+        }
+
+        // Skill-based Nose-Dive / Sturzflug acceleration in mid-air
+        if (diving && !p.onGround) {
+          ay += 860;
+          ax += 65;
+        }
+
+        const dragReduction = 1 - wingsLv * 0.07;
+        ax -= p.vx * Math.abs(p.vx) * CONFIG.AIR_DRAG_X * dragReduction;
+        ay -= p.vy * Math.abs(p.vy) * CONFIG.AIR_DRAG_Y * dragReduction;
+
+        p.vx += ax * sdt;
+        p.vy += ay * sdt;
+        // Clamp extreme velocities safely
+        p.vx = clamp(p.vx, -180, 1680);
+        p.vy = clamp(p.vy, -1180, 1080);
+
+        p.x += p.vx * sdt;
+        p.y += p.vy * sdt;
+
+        const gy = this.terrain.getY(p.x);
+        const slope = this.terrain.getSlope(p.x);
+        const surf = this.terrain.getSurfaceType(p.x);
+        const clearance = 11; // Belly-sliding directly on the armored hull!
+        p.wasOnGround = p.onGround;
+
+        // Authentic surface Spice Field harvesting (belly-slide or skim low over it)
+        if (surf === 'spice_field' && gy - p.y <= 54 && this.spiceFieldTickTimer <= 0 && s === 0) {
+          this.spiceFieldTickTimer = 0.14;
+          this.discover('spice_field');
+          const harvestAmt = Math.round(2 * (1 + Math.min(4, this.combo - 1) * 0.1));
+          this._awardSpice(harvestAmt);
+          this.particles.burstSpice(p.x, gy - 4, 6);
+          this.spiceFieldPopupCount = (this.spiceFieldPopupCount + 1) % 3;
+          if (this.spiceFieldPopupCount === 1) {
+            Audio.playSpiceCollect(this.combo);
+            this.particles.spawnCallout(p.x, p.y - 36, `+${harvestAmt} SPICE`, '#e9d5ff', 0.86, 0.85);
+          }
+        }
+
+        if (p.y >= gy - clearance) {
+          p.y = gy - clearance;
+          const len = Math.hypot(1, slope);
+          const tx = 1 / len;
+          const ty = slope / len;
+          const upNx = slope / len;
+          const upNy = -1 / len;
+
+          const vn = p.vx * upNx + p.vy * upNy;
+          const vt = p.vx * tx + p.vy * ty;
+
+          // Angle-sensitive landing physics: bad angles brake hard, good downhill dives TURBO boost!
+          if (!p.wasOnGround && vn < -140) {
+            const speedIn = Math.hypot(p.vx, p.vy);
+            const slammingUphill = slope < -0.09 && vn < -190;
+            const steepBellyFlop = slope < 0.05 && Math.abs(vn) > Math.max(220, Math.abs(vt) * 0.72);
+            const badLanding = surf !== 'glass' && (slammingUphill || steepBellyFlop);
+
+            if (badLanding) {
+              // Sand plow! Brakes hard (slightly more forgiving so you can recover)
+              const plowKeep = surf === 'quicksand' ? 0.22 : slammingUphill ? 0.44 : 0.58;
+              const newVt = Math.max(0, vt * plowKeep);
+              p.vx = tx * newVt;
+              p.vy = ty * newVt;
+              p.onGround = true;
+              this.combo = 1;
+              this.comboTimer = 0;
+              this.shake = 8;
+              Audio.playRockHit();
+              this.particles.burstSand(p.x + 8, gy, 18, -1, 200);
+              this.particles.spawnCallout(
+                p.x,
+                p.y - 38,
+                pick(['BAUCHKLATSCHER!', 'AUTSCH! SCHLECHTER WINKEL!', 'IM SAND EINGEGRABEN!']),
+                '#fca5a5',
+                0.98
+              );
+              if (surf === 'quicksand') {
+                this.discover('quicksand');
+              }
+            } else if (surf === 'glass') {
+              this.discover('glass_ramp');
+              this._bumpCombo(2);
+              const launchVt = Math.max(vt * 1.12, speedIn * 0.82);
+              p.vx = Math.max(180, tx * launchVt + 90);
+              p.vy = Math.min(-150, ty * launchVt - Math.abs(vn) * 0.25);
+              p.onGround = false;
+              this.particles.burstSand(p.x, gy, 10, -1, 180);
+              this.particles.spawnCallout(p.x, p.y - 36, pick(['GLAS-FLUTSCH! +BOOST', 'PO-RUTSCHE TURBO!']), '#7dd3fc', 1.0);
+              Audio.playRampLaunch();
+            } else if (diving && slope >= 0.06 && surf !== 'quicksand') {
+              // Skillful Dive-Landing onto a downhill slope! Massive momentum conversion!
+              const newVt = vt * 0.96 + Math.abs(vn) * 0.48;
+              p.vx = tx * newVt;
+              p.vy = ty * newVt;
+              p.onGround = true;
+              this._bumpCombo(1);
+              this.shake = 6;
+              Audio.playRampLaunch();
+              this.particles.burstSparks(p.x, gy - 2, '#fde047', 12);
+              this.particles.spawnCallout(p.x, p.y - 38, pick(['⚡ PERFEKTER STURZFLUG!', '⚡ DÜNEN-TURBO!', '⚡ SAUBERE LANDUNG!']), '#fef08a', 1.02);
+            } else {
+              // Good smooth downhill / grazing belly-slide!
+              const retain = surf === 'quicksand' ? 0.45 : 0.94;
+              const newVt = vt * retain + (slope > 0.05 ? Math.abs(vn) * 0.24 : 0);
+              p.vx = tx * newVt;
+              p.vy = ty * newVt;
+              p.onGround = true;
+              Audio.playBounce(Math.min(1.0, Math.abs(vn) / 520));
+              this.particles.burstSand(p.x, gy, 9, -1, 140);
+              if (surf === 'quicksand') {
+                this.discover('quicksand');
+                this.particles.spawnCallout(p.x, p.y - 34, pick(['IGITT, TREIBSAND!', 'BLUBBER-SAND!']), '#d97706', 0.92);
+              }
+            }
+          } else {
+            // Belly-surfing!
+            p.onGround = true;
+            let slideVt = vt;
+
+            // Downhill acceleration boost (plus extra Tiny-Wings press boost when holding dive!)
+            const downhillBonus = 1 + skidsLv * 0.14;
+            slideVt += slope * 540 * downhillBonus * sdt;
+            if (diving && slope > 0.04) {
+              slideVt += slope * 290 * sdt;
+            }
+
+            // Surface friction (slightly softened for fair recovery)
+            if (surf === 'glass') {
+              this.discover('glass_ramp');
+              slideVt += 155 * sdt;
+              if (this.lastZoneType !== 'glass') {
+                this._bumpCombo(2);
+                this.particles.spawnCallout(p.x, p.y - 38, pick(['GLAS-BAUCHRUTSCH!', 'SPIEGELGLATT! WUUUH!']), '#7dd3fc', 0.95);
+                Audio.playRampLaunch();
+              }
+            } else if (surf === 'spice_field') {
+              slideVt += 80 * sdt; // Smooth cinnamon-spice cushion glide!
+              if (this.lastZoneType !== 'spice_field') {
+                this._bumpCombo(2);
+                this.particles.spawnCallout(p.x, p.y - 38, pick(['SPICE-ERNTE!', 'OHH, ZIMT-DUFT!']), '#e9d5ff', 0.95);
+              }
+            } else if (surf === 'quicksand') {
+              this.discover('quicksand');
+              const resistance = 1 - skidsLv * 0.08;
+              slideVt *= Math.pow(0.05, sdt * resistance);
+              if (this.lastZoneType !== 'quicksand') {
+                this.particles.spawnCallout(p.x, p.y - 38, pick(['IGITT, TREIBSAND!', 'STECKT FEST?!']), '#f59e0b', 0.9);
+              }
+            } else {
+              slideVt *= Math.pow(0.68, sdt * (1 - skidsLv * 0.07));
+            }
+
+            p.vx = tx * slideVt;
+            p.vy = ty * slideVt;
+
+            // Ramp launch off dune crest only with real speed (no artificial high floor!)
+            const curv = this.terrain.getCurvature(p.x);
+            const crestLaunch =
+              (p.lastSlope < -0.11 && slope > p.lastSlope + 0.075 && slideVt > 380) ||
+              (curv > 0.0022 && slope < -0.12 && slideVt > 430);
+
+            if (crestLaunch) {
+              const rampMult = (surf === 'glass' ? 1.32 : 1.06) + skidsLv * 0.05;
+              p.vy = Math.min(p.vy - 180 * rampMult, -270 * rampMult);
+              p.vx = p.vx * (surf === 'glass' ? 1.1 : 1.02);
+              p.onGround = false;
+              p.y = gy - clearance - 4;
+              Audio.playRampLaunch();
+              this._bumpCombo(2);
+              this.particles.burstSand(p.x, gy, 16, -1, 240);
+              this.particles.spawnCallout(
+                p.x,
+                p.y - 44,
+                surf === 'glass' ? pick(['GLAS-RAMPE!!', 'ABHEBEN!']) : pick(['DÜNEN-RAMPE!', 'SCHWUNG-SPRUNG!']),
+                surf === 'glass' ? '#7dd3fc' : '#ffd37a',
+                surf === 'glass' ? 1.12 : 0.98
+              );
+            }
+          }
+          this.lastZoneType = surf;
+        } else {
+          p.onGround = false;
+          this.lastZoneType = 'air';
+        }
+        p.lastSlope = slope;
+      }
+
+      // Smooth nose angle following velocity vector (steeper while Nose-Diving!)
+      const diveBias = diving && !p.onGround ? 0.24 : 0;
+      const targetAngle = Math.atan2(p.vy, Math.max(80, p.vx)) + diveBias;
+      const clampedTarget = clamp(targetAngle, -0.78, diving ? 0.85 : 0.72);
+      p.angle += (clampedTarget - p.angle) * Math.min(1, dt * (diving ? 13 : 9));
+
+      // Sleek wind-streak sparks while diving fast in air
+      if (diving && !p.onGround && Math.hypot(p.vx, p.vy) > 360 && Math.random() < 0.55) {
+        this.particles.spawn({
+          x: p.x - 8,
+          y: p.y - 4 + (Math.random() - 0.5) * 14,
+          vx: -p.vx * 0.28,
+          vy: -p.vy * 0.15,
+          size: 2.2,
+          endSize: 0.4,
+          color: '#fef08a',
+          life: 0.18,
+          gravity: 0,
+          glow: true
+        });
+      }
+
+      // Check quicksand sink or stalling out on sand!
+      const totalSpd = Math.hypot(p.vx, p.vy);
+      if (p.onGround && this.terrain.getSurfaceType(p.x) === 'quicksand' && totalSpd < 48) {
+        this.quicksandTimer += dt;
+        if (this.quicksandTimer > 0.90) {
+          this._triggerCrash('quicksand', '🌀 IM TREIBSAND VERSUNKEN!', '#f59e0b');
+          return;
+        }
+      } else {
+        this.quicksandTimer = Math.max(0, this.quicksandTimer - dt * 2);
+      }
+
+      if (p.onGround && totalSpd < 36) {
+        p.stallTimer += dt;
+        if (p.stallTimer > 1.55) {
+          this.state = 'engulfed';
+          this.endReason = 'stalled';
+          this.engulfTimer = 0.85;
+          this.shake = 12;
+          Audio.playEngulfed();
+          this.particles.spawnCallout(p.x, p.y - 54, pick(['LIEGEN GEBLIEBEN!', 'SPRIT ALLE!']), '#fca5a5', 1.18, 1.3);
+        }
+      } else {
+        p.stallTimer = Math.max(0, p.stallTimer - dt * 2);
+      }
+    }
+
+    _updateWormRide(dt) {
+      const w = this.activeWorm;
+      if (!w) {
+        this.state = 'flying';
+        return;
+      }
+      this.wormRideTimer -= dt;
+      const speed = (w.rideSpeed || 980) + this.getUpgradeLevel('skids') * 30;
+      w.x += speed * dt;
+      const gy = this.terrain.getY(w.x);
+      w.groundY = gy;
+      w.y = gy - w.bodyHeight * 0.45 + Math.sin(this.time * (w.sizeTier === 'colossal' ? 5.5 : 9)) * (w.sizeTier === 'colossal' ? 22 : 12);
+
+      // Ride cleanly atop the right-facing worm's upper back!
+      this.player.x = w.x + w.length * 0.08;
+      this.player.y = w.y - w.bodyHeight * 0.92;
+      this.player.vx = speed;
+      this.player.vy = -10;
+      this.player.angle = -0.1 + Math.sin(this.time * 8) * 0.06;
+      this.player.onGround = false;
+
+      if (Math.random() < (w.sizeTier === 'colossal' ? 0.95 : 0.7)) {
+        // Sand bow-wave surging ahead of the RIGHT-facing mouth
+        this.particles.burstSand(w.x + w.length * 0.44, gy, w.sizeTier === 'colossal' ? 6 : 3, 1, w.sizeTier === 'colossal' ? 290 : 190);
+      }
+
+      // Smash rocks, drones & mines in the worm's path!
+      const smashRadius = Math.max(95, w.length * 0.52);
+      const ents = this.entities.entities;
+      for (let i = 0; i < ents.length; i++) {
+        const e = ents[i];
+        if (e.dead) continue;
+        if ((e.type === 'rock' || e.type === 'drone' || e.type === 'mine') && Math.abs(e.x - w.x) < smashRadius) {
+          e.dead = true;
+          this.particles.burstExplosion(e.x, e.y - 16, 16);
+          this._bumpCombo(2);
+          this.shake = w.sizeTier === 'colossal' ? 12 : 7;
+        }
+      }
+
+      if (this.wormRideTimer <= 0) {
+        // Breach skyward and catapult the Thopter!
+        w.riding = false;
+        w.triggered = true;
+        this.activeWorm = null;
+        this.state = 'flying';
+        this.player.vx = speed * 1.1;
+        this.player.vy = w.launchVy || -610;
+        this.launchFlameTimer = 0.5;
+        this.shake = w.sizeTier === 'colossal' ? 20 : 14;
+        Audio.playWormRoar();
+        this.particles.burstSand(w.x + w.length * 0.2, gy, w.sizeTier === 'colossal' ? 42 : 30, 0.4, 340);
+        this.particles.spawnRing(this.player.x, this.player.y, 16, w.sizeTier === 'colossal' ? 190 : 130, '#fbbf24', 0.48, 5);
+        this.particles.spawnCallout(
+          this.player.x,
+          this.player.y - 54,
+          w.sizeTier === 'colossal' ? '👑 LEGENDÄRER ABWURF!!' : pick(['WURM-KATAPULT!', 'DANKE, WURM-TAXI!']),
+          '#fef08a',
+          w.sizeTier === 'colossal' ? 1.32 : 1.2,
+          1.5
+        );
+      }
+    }
+
+    _updateCarryallSwing(dt) {
+      const c = this.activeCarryall;
+      if (!c) {
+        this.state = 'flying';
+        return;
+      }
+      this.carryallTimer -= dt;
+      // Pull Thopter smoothly beneath carryall while accelerating forward
+      const targetX = c.x;
+      const targetY = c.y + 68;
+      this.player.x += (targetX - this.player.x) * Math.min(1, dt * 16) + 460 * dt;
+      c.x = this.player.x;
+      this.player.y += (targetY - this.player.y) * Math.min(1, dt * 12);
+      this.player.vx = 980;
+      this.player.vy = -40;
+      this.player.angle = -0.18;
+
+      if (this.carryallTimer <= 0) {
+        c.cooldown = 3.0;
+        this.activeCarryall = null;
+        this.state = 'flying';
+        this.player.vx = 1090;
+        this.player.vy = -340;
+        this.launchFlameTimer = 0.55;
+        this.shake = 10;
+        Audio.playCarryall();
+        this.particles.burstSparks(this.player.x, this.player.y, '#7dd3fc', 18);
+        this.particles.spawnCallout(this.player.x, this.player.y - 46, 'CARRYALL-SCHLEUDER!', '#7dd3fc', 1.18, 1.35);
+      }
+    }
+
+    _checkEntityCollisions() {
+      const p = this.player;
+      const ents = this.entities.entities;
+
+      for (let i = 0; i < ents.length; i++) {
+        const e = ents[i];
+        if (e.dead || e.cooldown > 0) continue;
+
+        if (e.type === 'special_banner' && !e.triggered && p.x >= e.x) {
+          e.triggered = true;
+          this.particles.spawnCallout(p.x, p.y - 68, '⚡ SPEZIAL-ZONE: DÜNEN-CHAOS! ⚡', '#fde047', 1.24, 1.8);
+          this.shake = 8;
+        } else if (e.type === 'wind_cell') {
+          const d = Math.hypot(p.x - e.x, p.y - e.y);
+          if (d < e.radius + 28) {
+            e.dead = true;
+            this.discover('wind_cell');
+            this._bumpCombo(2);
+            this.flapChargeProgress += 1;
+            p.vx = Math.max(p.vx + 55, 420);
+            this.particles.burstSparks(e.x, e.y, '#34d399', 14);
+            if (this.flapChargeProgress >= CONFIG.FLAP_RECHARGE_NEEDED) {
+              this.flapChargeProgress = 0;
+              if (this.flapsRemaining < this.maxFlaps) {
+                this.flapsRemaining += 1;
+                Audio.playNewRecord();
+                this.particles.spawnRing(p.x, p.y, 12, 85, '#34d399', 0.42, 4);
+                this.particles.spawnCallout(e.x, e.y - 38, '⚡ FLÜGELSCHLAG AUFGELADEN!', '#6ee7b7', 1.12, 1.4);
+              } else {
+                p.vx += 120;
+                p.vy = Math.min(p.vy, -190);
+                this._awardSpice(4);
+                Audio.playSpiceCollect(this.combo + 3);
+                this.particles.spawnCallout(e.x, e.y - 38, '⚡ FLÜGEL-ÜBERLADUNG! +TEMPO', '#6ee7b7', 1.05, 1.25);
+              }
+            } else {
+              Audio.playSpiceCollect(this.combo);
+              this.particles.spawnCallout(e.x, e.y - 32, `WINDZELLE (${this.flapChargeProgress}/${CONFIG.FLAP_RECHARGE_NEEDED})`, '#6ee7b7', 0.94);
+            }
+          }
+        } else if (e.type === 'geyser') {
+          if (Math.abs(p.x - e.x) < 44 && p.y > e.y - 125 && p.y < e.y + 30) {
+            e.cooldown = 1.4;
+            e.eruptTimer = 0.95;
+            this.discover('geyser');
+            this._bumpCombo(3);
+            this.spiceTranceTimer = CONFIG.SPICE_TRANCE_DURATION;
+            p.vy = Math.min(p.vy - 240, -560);
+            p.vx = Math.max(p.vx + 70, 440);
+            p.onGround = false;
+            this.shake = 10;
+            Audio.playSpiceCollect(this.combo + 2);
+            Audio.playRampLaunch();
+            this.particles.burstSpice(e.x, e.y - 24, 28);
+            this.particles.spawnRing(e.x, e.y - 20, 12, 110, '#c084fc', 0.45, 5);
+            this.particles.spawnCallout(e.x, e.y - 68, pick(['SPICE-NIESER! HATSCHI!', 'GEWÜRZ-RAKETE!']), '#e9d5ff', 1.15);
+          }
+        } else if (e.type === 'thumper') {
+          if (Math.abs(p.x - e.x) < 44 && p.y > e.y - 72 && p.y < e.y + 24) {
+            e.cooldown = 2.0;
+            this.discover('thumper');
+            this._bumpCombo(3);
+            p.vy = -560;
+            p.vx = Math.max(p.vx + 90, 460);
+            p.onGround = false;
+            this.shake = 11;
+            Audio.playThumper();
+            this.particles.spawnRing(e.x, e.y - 10, 14, 140, '#fbbf24', 0.48, 6);
+            // 45% chance to summon a rare Sandworm if none appeared recently
+            if (Math.random() < 0.45 && e.x - this.entities.lastWormX >= 2200) {
+              this.particles.spawnCallout(e.x, e.y - 62, pick(['KLOPFER-BOING! WURM KOMMT!', 'BUMM-BUMM! TAXI BESTELLT!']), '#fde68a', 1.1);
+              this.entities.spawnSandworm(e.x + 520);
+            } else {
+              this.particles.spawnCallout(e.x, e.y - 62, 'KLOPFER-BOING!', '#fde68a', 1.06);
+            }
+          }
+        } else if (e.type === 'thermal') {
+          if (Math.abs(p.x - e.x) < e.width * 0.56 && p.y > e.y - e.height && p.y < e.y + 10) {
+            if (!e.discoveredOnce) {
+              e.discoveredOnce = true;
+              this.discover('thermal');
+              this._bumpCombo(2);
+              this.particles.spawnCallout(p.x, p.y - 34, pick(['OHH, WARME LUFT!', 'THERMIK-FAHRSTUHL!']), '#fef3c7', 0.96);
+            }
+            p.vy = Math.max(-520, p.vy - 920 * 0.016);
+            p.vx += 190 * 0.016;
+          }
+        } else if (e.type === 'mine') {
+          const d = Math.hypot(p.x - e.x, p.y - (e.y - 8));
+          if (d < e.radius + 26) {
+            e.dead = true;
+            this.discover('mine');
+            this._bumpCombo(3);
+            p.vy = -560;
+            p.vx = Math.max(p.vx + 210, 620);
+            p.onGround = false;
+            this.hitStop = 0.04;
+            this.shake = 15;
+            Audio.playExplosion();
+            this.particles.burstExplosion(e.x, e.y - 10, 32);
+            this.particles.spawnCallout(e.x, e.y - 58, pick(['RUMMS! DANKE, HARKONNEN!', 'GRATIS-KATAPULT!']), '#fca5a5', 1.16);
+          }
+        } else if (e.type === 'shield_pickup') {
+          const d = Math.hypot(p.x - e.x, p.y - e.y);
+          if (d < e.radius + 26) {
+            e.dead = true;
+            this.discover('shield_pickup');
+            this._bumpCombo(2);
+            this.shieldCharges = Math.min(3, this.shieldCharges + 1);
+            Audio.playShieldRicochet();
+            this.particles.burstSparks(e.x, e.y, '#22d3ee', 20);
+            this.particles.spawnCallout(e.x, e.y - 40, 'HOLTZMAN-SCHILD! BRRR!', '#67e8f9', 1.05);
+            // Shields only occasionally attract Shai-Hulud now (rarer event!)
+            if (Math.random() < 0.25 && e.x - this.entities.lastWormX >= 2600) {
+              this.entities.spawnSandworm(e.x + 620);
+            }
+          }
+        } else if (e.type === 'carryall') {
+          if (Math.abs(p.x - e.x) < 62 && p.y > e.y - 20 && p.y < e.y + 138) {
+            this.discover('carryall');
+            this._bumpCombo(4);
+            this.activeCarryall = e;
+            this.carryallTimer = CONFIG.CARRYALL_HOOK_DURATION;
+            this.state = 'carryall_swing';
+            Audio.playCarryall();
+            this.particles.spawnRing(e.x, e.y + 42, 12, 84, '#38bdf8', 0.35, 4);
+            this.particles.spawnCallout(e.x, e.y - 36, pick(['MITFAHRGELEGENHEIT!', 'EINGEHAKT!']), '#7dd3fc', 1.08);
+            return;
+          }
+        } else if (e.type === 'sandworm' && !e.triggered) {
+          // Right-facing worm: open mouth is on the RIGHT side!
+          const mouthX = e.x + e.length * 0.44;
+          const mouthY = e.y;
+          const mouthRadius = e.bodyHeight * 0.75;
+          if (Math.hypot(p.x - mouthX, p.y - mouthY) < mouthRadius) {
+            e.triggered = true;
+            e.cooldown = 2.0;
+            this.discover('sandworm');
+            if (e.sizeTier === 'colossal') this.discover('colossal_worm');
+            this._bumpCombo(e.sizeTier === 'colossal' ? 12 : 4);
+            p.vx = Math.max(p.vx + (e.sizeTier === 'colossal' ? 420 : 290), e.sizeTier === 'colossal' ? 1120 : 860);
+            p.vy = e.sizeTier === 'colossal' ? -720 : -610;
+            p.onGround = false;
+            this.hitStop = 0.05;
+            this.shake = 16;
+            Audio.playWormRoar();
+            this.particles.burstSand(mouthX, mouthY, 28, 1, 360);
+            this.particles.spawnCallout(
+              mouthX,
+              mouthY - e.bodyHeight - 24,
+              pick(['WURM-RÜLPSER!! +BOOST', 'IGITT, BLECH! AUSGESPUCKT!']),
+              '#fef08a',
+              1.24
+            );
+          } else if (
+            p.x > e.x - e.length * 0.46 &&
+            p.x < e.x + e.length * 0.36 &&
+            p.y > e.y - e.bodyHeight * 1.45 &&
+            p.y < e.y + e.bodyHeight * 0.45
+          ) {
+            // Worm ride!
+            e.riding = true;
+            this.activeWorm = e;
+            this.wormRideTimer = e.rideDuration || CONFIG.WORM_RIDE_DURATION;
+            this.state = 'worm_ride';
+            this.discover('sandworm');
+            if (e.sizeTier === 'colossal') {
+              this.discover('colossal_worm');
+              this._bumpCombo(15);
+              this.shake = 18;
+              this.particles.spawnCallout(p.x, p.y - 64, '👑 DER ALTE MANN DER WÜSTE!!', '#fde047', 1.38, 2.1);
+            } else {
+              this._bumpCombo(e.sizeTier === 'small' ? 3 : 5);
+              this.shake = 11;
+              const txt = e.sizeTier === 'small' ? pick(['MINI-WURM-SURFEN!', 'NIEDLICHER BRUDI!']) : pick(['YEEHAW! WURM-TAXI!', 'SHAI-HULUD EXPRESS!']);
+              this.particles.spawnCallout(p.x, p.y - 54, txt, '#fef08a', 1.2, 1.4);
+            }
+            Audio.playWormRoar();
+            this.particles.burstSand(e.x + e.length * 0.35, e.groundY, 24, 1, 260);
+            return;
+          }
+        } else if (e.type === 'rock') {
+          if (Math.abs(p.x - e.x) < e.width * 0.5 + 12 && p.y > e.y - e.height - 6 && p.y < e.y + 10) {
+            e.dead = true;
+            this.discover('rock');
+            if (this.shieldCharges > 0) {
+              this.shieldCharges -= 1;
+              this._bumpCombo(3);
+              p.vx = Math.max(p.vx + 120, 520);
+              p.vy = -400;
+              this.shake = 9;
+              Audio.playShieldRicochet();
+              this.particles.burstSparks(e.x, e.y - 24, '#38bdf8', 24);
+              this.particles.spawnCallout(e.x, e.y - 54, '🛡 SCHILD RETTET DICH!', '#67e8f9', 1.1);
+            } else {
+              this._triggerCrash('rock', pick(['💥 AM FELS ZERSCHELLT!', '💥 TOTALSCHADEN AM BASALT!']), '#fca5a5');
+              return;
+            }
+          }
+        } else if (e.type === 'drone') {
+          const d = Math.hypot(p.x - e.x, p.y - e.y);
+          if (d < e.radius + 20) {
+            e.dead = true;
+            this.discover('drone');
+            const stompedFromAbove = p.vy > 10 && p.y < e.y - 4;
+            if (stompedFromAbove || this.shieldCharges > 0) {
+              if (!stompedFromAbove && this.shieldCharges > 0) {
+                this.shieldCharges -= 1;
+                Audio.playShieldRicochet();
+              } else {
+                Audio.playExplosion();
+              }
+              this._bumpCombo(4);
+              p.vy = -490;
+              p.vx = Math.max(p.vx + 120, 480);
+              this.shake = 10;
+              this.particles.burstExplosion(e.x, e.y, 22);
+              this.particles.spawnCallout(
+                e.x,
+                e.y - 44,
+                stompedFromAbove ? pick(['BLECHBÜCHSE PLATT!', 'BONK! DROHNE WEG!']) : '🛡 SCHILD-KONTER!',
+                stompedFromAbove ? '#fde68a' : '#67e8f9',
+                1.1
+              );
+            } else {
+              // Heavy EMP shock brake instead of instant death!
+              p.vx *= 0.36;
+              p.vy = Math.min(p.vy, -90);
+              this.combo = 1;
+              this.comboTimer = 0;
+              this.shake = 12;
+              Audio.playRockHit();
+              this.particles.burstSparks(e.x, e.y, '#ef4444', 20);
+              this.particles.spawnCallout(e.x, e.y - 44, pick(['⚡ EMP-SCHOCK! GEBREMST!', '⚡ BRZZZT! TEMPO WEG!']), '#fca5a5', 1.05);
+            }
+          }
+        }
+      }
+    }
+
+    _updateStorm(dt) {
+      const p = this.player;
+      const playerSpeed = Math.hypot(p.vx, p.vy);
+      const isRiding = this.state === 'worm_ride' || this.state === 'carryall_swing';
+
+      // Cozy storm pacing: stays calm while gliding smoothly, wakes up when slowing down!
+      let stormSpeed;
+      if (!isRiding && (playerSpeed < 220 || (p.onGround && p.vx < 180) || p.stallTimer > 0.2)) {
+        stormSpeed = 240 + (220 - Math.min(220, playerSpeed)) * 1.5;
+        if (p.stallTimer > 0.7) stormSpeed = Math.max(stormSpeed, 560);
+      } else {
+        stormSpeed = CONFIG.STORM_BASE_SPEED + Math.min(90, this.elapsed * 2.2);
+      }
+
+      this.stormX += stormSpeed * dt;
+
+      // Calm rubber-banding: never chases too far off-screen, never punishes fast players
+      const gap = p.x - this.stormX;
+      if (gap > 1900) {
+        this.stormX = p.x - 1900;
+      } else if (gap < 420 && (p.vx > 240 || isRiding) && this.elapsed > 1.2) {
+        this.stormX = p.x - 420;
+      }
+
+      // Caught by the Coriolis storm!
+      if (this.stormX >= p.x - 16) {
+        this.state = 'engulfed';
+        this.endReason = 'storm';
+        this.engulfTimer = 0.85;
+        this.shake = 18;
+        Audio.playEngulfed();
+        this.particles.spawnCallout(p.x, p.y - 54, pick(['SAND IN DEN SCHUHEN!', 'VOM STURM VERWEHT!']), '#fca5a5', 1.2, 1.2);
+      }
+    }
+
+    _finishRun() {
+      this.isDiving = false;
+      this.state = 'summary';
+      this.save.totalRuns += 1;
+      const finalDist = Math.round(this.distance);
+      if (finalDist > this.save.bestDistance) {
+        this.save.bestDistance = finalDist;
+        this.isNewRecord = true;
+      }
+      // Modest distance-based bonus Spice for multi-run progression
+      const bonusSpice = Math.floor(finalDist * 0.03);
+      if (bonusSpice > 0) this._awardSpice(bonusSpice);
+      window.TG.persistSave(this.save);
+      this.onUIUpdate('summary');
+    }
+
+    _updateCamera(dt) {
+      const p = this.player;
+      const gy = this.terrain.getY(p.x);
+      const altitude = Math.max(0, gy - p.y);
+      const ridingColossal = this.state === 'worm_ride' && this.activeWorm && this.activeWorm.sizeTier === 'colossal';
+      const ridingGiant = this.state === 'worm_ride' && this.activeWorm && this.activeWorm.sizeTier === 'giant';
+
+      const leadX = this.state === 'aim_angle' || this.state === 'aim_power' ? 140 : clamp(p.vx * 0.28 + 165, 130, 340);
+      const targetX = p.x + leadX;
+      const targetY =
+        this.state === 'aim_angle' || this.state === 'aim_power'
+          ? gy - 165
+          : Math.min(gy - 110, p.y - 25 + Math.min(90, altitude * 0.18));
+      const targetZoom = ridingColossal
+        ? 0.38
+        : ridingGiant
+          ? 0.62
+          : this.state === 'aim_angle' || this.state === 'aim_power'
+            ? 0.88
+            : clamp(1.0 - altitude * 0.00072 - Math.max(0, Math.hypot(p.vx, p.vy) - 520) * 0.00018, 0.56, 0.98);
+
+      const k = Math.min(1, dt * 6.5);
+      this.camera.x += (targetX - this.camera.x) * k;
+      this.camera.y += (targetY - this.camera.y) * k;
+      this.camera.zoom += (targetZoom - this.camera.zoom) * Math.min(1, dt * (ridingColossal || ridingGiant ? 2.4 : 4.2));
+    }
+  }
+
+  window.TG.Game = Game;
+})();

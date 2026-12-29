@@ -1,0 +1,405 @@
+(function () {
+  const { CONFIG, UPGRADES, CODEX, getUpgradeCost, Game, Renderer } = window.TG;
+
+  const canvas = document.getElementById('game-canvas');
+  const renderer = new Renderer(canvas);
+
+  // HUD elements
+  const elDist = document.getElementById('hud-dist');
+  const elBest = document.getElementById('hud-best');
+  const elSpeed = document.getElementById('hud-speed');
+  const elSpice = document.getElementById('hud-spice');
+  const elComboWrap = document.getElementById('hud-combo-wrap');
+  const elCombo = document.getElementById('hud-combo');
+  const elFlaps = document.getElementById('hud-flaps');
+  const elFlapCharge = document.getElementById('hud-flap-charge');
+  const elShieldWrap = document.getElementById('hud-shield-wrap');
+  const elShields = document.getElementById('hud-shields');
+  const elBiome = document.getElementById('hud-biome');
+  const elStormGap = document.getElementById('hud-storm-gap');
+  const elStormFill = document.getElementById('storm-fill');
+  const elStormPlayerPin = document.getElementById('storm-player-pin');
+  const elStormBestPin = document.getElementById('storm-best-pin');
+  const elStormVignette = document.getElementById('storm-vignette');
+  const elStormWarning = document.getElementById('storm-warning');
+  const elBuffTrance = document.getElementById('buff-trance');
+  const elBuffWorm = document.getElementById('buff-worm');
+  const elBuffCarryall = document.getElementById('buff-carryall');
+  const elBuffSpecial = document.getElementById('buff-special');
+  const elBuffDive = document.getElementById('buff-dive');
+
+  // Overlay & buttons
+  const elLaunchOverlay = document.getElementById('launch-overlay');
+  const elAimStepBadge = document.getElementById('aim-step-badge');
+  const elAimTitle = document.getElementById('aim-title');
+  const elAimDesc = document.getElementById('aim-desc');
+  const elBtnMute = document.getElementById('btn-mute');
+  const elBtnRestartHud = document.getElementById('btn-restart-hud');
+  const elBtnOpenWorkshop = document.getElementById('btn-open-workshop');
+  const elBadgeUpgradeAvail = document.getElementById('badge-upgrade-avail');
+  const elBtnOpenCodex = document.getElementById('btn-open-codex');
+  const elCodexCounter = document.getElementById('codex-counter');
+
+  // Modals
+  const elSummaryModal = document.getElementById('summary-modal');
+  const elSummaryEyebrow = document.getElementById('summary-eyebrow');
+  const elSummaryRecord = document.getElementById('summary-record-badge');
+  const elSumDist = document.getElementById('sum-dist');
+  const elSumBest = document.getElementById('sum-best');
+  const elSumSpeed = document.getElementById('sum-speed');
+  const elSumCombo = document.getElementById('sum-combo');
+  const elSumHits = document.getElementById('sum-hits');
+  const elSumSpiceRun = document.getElementById('sum-spice-run');
+  const elSumWallet = document.getElementById('sum-wallet');
+  const elSumUpgrades = document.getElementById('summary-upgrades');
+  const elBtnPlayAgain = document.getElementById('btn-play-again');
+  const elBtnSummaryCodex = document.getElementById('btn-summary-codex');
+
+  const elWorkshopModal = document.getElementById('workshop-modal');
+  const elWorkshopWallet = document.getElementById('workshop-wallet');
+  const elWorkshopUpgrades = document.getElementById('workshop-upgrades');
+  const elBtnCloseWorkshop = document.getElementById('btn-close-workshop');
+  const elBtnResetSave = document.getElementById('btn-reset-save');
+
+  const elCodexModal = document.getElementById('codex-modal');
+  const elCodexProgress = document.getElementById('codex-progress');
+  const elCodexGrid = document.getElementById('codex-grid');
+  const elBtnCloseCodex = document.getElementById('btn-close-codex');
+
+  let anyModalOpen = () =>
+    !elSummaryModal.classList.contains('hidden') ||
+    !elWorkshopModal.classList.contains('hidden') ||
+    !elCodexModal.classList.contains('hidden');
+
+  function hasAffordableUpgrade(game) {
+    return UPGRADES.some((u) => {
+      const lv = game.getUpgradeLevel(u.id);
+      return lv < u.maxLevel && game.save.spice >= getUpgradeCost(u.id, lv);
+    });
+  }
+
+  function renderUpgradeCards(container, game) {
+    container.innerHTML = '';
+    UPGRADES.forEach((u) => {
+      const lv = game.getUpgradeLevel(u.id);
+      const isMax = lv >= u.maxLevel;
+      const cost = getUpgradeCost(u.id, lv);
+      const canBuy = !isMax && game.save.spice >= cost;
+
+      const card = document.createElement('div');
+      card.className = 'upgrade-card' + (canBuy ? ' affordable' : '');
+
+      let pipsHtml = '';
+      for (let i = 0; i < u.maxLevel; i++) {
+        pipsHtml += `<span class="level-pip${i < lv ? ' filled' : ''}"></span>`;
+      }
+
+      card.innerHTML = `
+        <div>
+          <div class="upgrade-top">
+            <div>
+              <div class="upgrade-title">${u.icon} ${u.name}</div>
+              <div class="upgrade-desc">${u.desc}</div>
+            </div>
+          </div>
+          <div class="upgrade-levels">${pipsHtml}</div>
+        </div>
+        <button class="upgrade-buy-btn${isMax ? ' maxed' : ''}" ${isMax || !canBuy ? 'disabled' : ''}>
+          ${isMax ? '✓ MAX. STUFE' : `AUFRÜSTEN • ✦ ${cost}`}
+        </button>
+      `;
+
+      const btn = card.querySelector('.upgrade-buy-btn');
+      if (!isMax) {
+        btn.addEventListener('click', () => {
+          if (game.buyUpgrade(u.id)) {
+            renderUpgradeCards(elSumUpgrades, game);
+            renderUpgradeCards(elWorkshopUpgrades, game);
+            updateUI('upgrade');
+          }
+        });
+      }
+      container.appendChild(card);
+    });
+  }
+
+  function renderCodex(game) {
+    const discovered = new Set(game.save.codex);
+    elCodexProgress.textContent = `${discovered.size} / ${CODEX.length}`;
+    elCodexCounter.textContent = `${discovered.size}/${CODEX.length}`;
+    elCodexGrid.innerHTML = '';
+
+    const catLabels = {
+      boost: 'Boost',
+      slide: 'Gleiten',
+      special: 'Spezial',
+      hazard: 'Gefahr'
+    };
+
+    CODEX.forEach((entry) => {
+      const unlocked = discovered.has(entry.id);
+      const item = document.createElement('div');
+      item.className = 'codex-item' + (unlocked ? '' : ' locked');
+      item.innerHTML = `
+        <div class="codex-item-head">
+          <span class="codex-icon">${unlocked ? entry.icon : '?'}</span>
+          <span class="codex-cat ${entry.category}">${catLabels[entry.category] || ''}</span>
+        </div>
+        <div class="codex-name">${unlocked ? entry.name : 'Unbekannt'}</div>
+        <div class="codex-desc">${unlocked ? entry.shortDesc : 'Begegne diesem Phänomen in der Wüste, um es freizuschalten.'}</div>
+      `;
+      elCodexGrid.appendChild(item);
+    });
+  }
+
+  let game = null;
+
+  function updateUI(reason) {
+    if (!game) return;
+    // Mute icon
+    elBtnMute.textContent = game.save.muted ? '🔇' : '🔊';
+
+    // Top stats
+    const distRounded = Math.round(game.distance);
+    const bestShown = Math.max(game.save.bestDistance, distRounded);
+    const spdKmh = Math.round(Math.hypot(game.player.vx, game.player.vy) * CONFIG.SPEED_TO_KMH);
+    elDist.textContent = `${distRounded} m`;
+    elBest.textContent = `${Math.round(bestShown)} m`;
+    elSpeed.textContent = `${spdKmh} km/h`;
+    elSpice.textContent = `✦ ${game.save.spice}`;
+    elSumWallet.textContent = `✦ ${game.save.spice}`;
+    elWorkshopWallet.textContent = `✦ ${game.save.spice}`;
+
+    // Combo
+    if (game.combo > 1 && game.state !== 'summary') {
+      elComboWrap.classList.remove('hidden');
+      elCombo.textContent = `x${game.combo}`;
+    } else {
+      elComboWrap.classList.add('hidden');
+    }
+
+    // Flap pips + 3-cell Wind-Kondensator recharge pips
+    let flapHtml = '';
+    for (let i = 0; i < game.maxFlaps; i++) {
+      flapHtml += `<span class="pip pip-flap${i < game.flapsRemaining ? '' : ' empty'}"></span>`;
+    }
+    elFlaps.innerHTML = flapHtml;
+
+    let chargeHtml = '';
+    for (let i = 0; i < CONFIG.FLAP_RECHARGE_NEEDED; i++) {
+      chargeHtml += `<span class="charge-pip${i < game.flapChargeProgress ? ' filled' : ''}"></span>`;
+    }
+    elFlapCharge.innerHTML = chargeHtml;
+
+    // Shield pips
+    if (game.shieldCharges > 0) {
+      elShieldWrap.classList.remove('hidden');
+      let shHtml = '';
+      for (let i = 0; i < game.shieldCharges; i++) {
+        shHtml += `<span class="pip pip-shield"></span>`;
+      }
+      elShields.innerHTML = shHtml;
+    } else {
+      elShieldWrap.classList.add('hidden');
+    }
+
+    // Biome & Storm bar
+    const biome = game.terrain.getBiome(game.distance);
+    elBiome.textContent = biome.name;
+    const stormGapMeters = Math.max(0, Math.round((game.player.x - game.stormX) / CONFIG.PIXELS_PER_METER));
+    const isAiming = game.state === 'aim_angle' || game.state === 'aim_power';
+    elStormGap.textContent = isAiming ? 'Bereit' : `Sturm: ${stormGapMeters} m`;
+
+    const barMax = Math.max(1200, bestShown * 1.15, game.distance * 1.12);
+    const stormPct = Math.max(0, Math.min(100, ((game.stormX / CONFIG.PIXELS_PER_METER) / barMax) * 100));
+    const playerPct = Math.max(0, Math.min(100, (game.distance / barMax) * 100));
+    elStormFill.style.width = `${Math.max(stormPct, 0)}%`;
+    elStormPlayerPin.style.left = `${playerPct}%`;
+
+    if (game.save.bestDistance > 10) {
+      elStormBestPin.style.display = 'block';
+      elStormBestPin.style.left = `${Math.min(100, (game.save.bestDistance / barMax) * 100)}%`;
+    } else {
+      elStormBestPin.style.display = 'none';
+    }
+
+    // Storm vignette & warning
+    if (!isAiming && game.state !== 'summary' && stormGapMeters < 48) {
+      const intensity = Math.max(0, Math.min(1, 1 - stormGapMeters / 48));
+      elStormVignette.style.opacity = String(intensity * 0.9);
+      elStormWarning.classList.remove('hidden');
+    } else {
+      elStormVignette.style.opacity = '0';
+      elStormWarning.classList.add('hidden');
+    }
+
+    // Active buffs
+    elBuffTrance.classList.toggle('hidden', game.spiceTranceTimer <= 0);
+    elBuffWorm.classList.toggle('hidden', game.state !== 'worm_ride');
+    elBuffCarryall.classList.toggle('hidden', game.state !== 'carryall_swing');
+    elBuffSpecial.classList.toggle('hidden', !game.inSpecialZone || isAiming || game.state === 'summary');
+    elBuffDive.classList.toggle('hidden', !(game.isDiving && game.state === 'flying'));
+
+    // Launch overlay & aiming step text
+    elLaunchOverlay.classList.toggle('hidden', !isAiming);
+    if (game.state === 'aim_angle') {
+      elAimStepBadge.textContent = '1 / 2';
+      elAimTitle.textContent = 'WINKEL EINSTELLEN';
+      elAimDesc.innerHTML = 'Klick oder <kbd>LEERTASTE</kbd>, um den Abschusswinkel zu fixieren';
+    } else if (game.state === 'aim_power') {
+      elAimStepBadge.textContent = '2 / 2';
+      elAimTitle.textContent = 'SCHUBKRAFT WÄHLEN';
+      elAimDesc.innerHTML = 'Treffe die goldene <strong>PERF!</strong>-Zone • <kbd>ESC</kbd> zurück';
+    }
+
+    // Upgrade indicator badge & codex counter
+    elBadgeUpgradeAvail.classList.toggle('hidden', !hasAffordableUpgrade(game));
+    elCodexCounter.textContent = `${game.save.codex.length}/${CODEX.length}`;
+
+    if (reason === 'summary') {
+      const endLabels = {
+        rock: 'AM BASALT-FELS ZERSCHELLT',
+        drone: 'VON HARKONNEN-DROHNE ABGESCHOSSEN',
+        quicksand: 'IM TREIBSAND VERSUNKEN',
+        stalled: 'IM DÜNENSAND LIEGEN GEBLIEBEN',
+        storm: 'VOM STURM VERSCHLUCKT'
+      };
+      elSummaryEyebrow.textContent = endLabels[game.endReason] || 'VOM STURM VERSCHLUCKT';
+      elSummaryRecord.classList.toggle('hidden', !game.isNewRecord);
+      elSumDist.textContent = `${Math.round(game.distance)} m`;
+      elSumBest.textContent = `${Math.round(game.save.bestDistance)} m`;
+      elSumSpeed.textContent = `${Math.round(game.maxSpeedKmh)} km/h`;
+      elSumCombo.textContent = `x${game.bestCombo}`;
+      elSumHits.textContent = String(game.interactionsHit);
+      elSumSpiceRun.textContent = `+${game.spiceThisRun} ✦`;
+      renderUpgradeCards(elSumUpgrades, game);
+      elSummaryModal.classList.remove('hidden');
+    } else if (reason === 'reset') {
+      elSummaryModal.classList.add('hidden');
+      renderUpgradeCards(elWorkshopUpgrades, game);
+      renderCodex(game);
+    }
+  }
+
+  // Event wiring
+  window.addEventListener('resize', () => renderer.resize());
+
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  canvas.addEventListener('pointerdown', (e) => {
+    if (anyModalOpen()) return;
+    if (e.button === 2) {
+      game.setDiving(true);
+      return;
+    }
+    if (e.button === 0) {
+      game.handleAction();
+    }
+  });
+
+  window.addEventListener('pointerup', (e) => {
+    if (e.button === 2) game.setDiving(false);
+  });
+
+  window.addEventListener('pointercancel', () => game.setDiving(false));
+  window.addEventListener('blur', () => game.setDiving(false));
+
+  const isDiveKey = (code) =>
+    code === 'ArrowDown' || code === 'KeyS' || code === 'ShiftLeft' || code === 'ShiftRight';
+
+  window.addEventListener('keydown', (e) => {
+    if (isDiveKey(e.code)) {
+      if (!anyModalOpen()) {
+        e.preventDefault();
+        game.setDiving(true);
+      }
+      return;
+    }
+    if (e.code === 'Space' || e.code === 'Enter') {
+      if (anyModalOpen()) {
+        if (!elSummaryModal.classList.contains('hidden') && e.code === 'Enter') {
+          e.preventDefault();
+          game.resetRun(true);
+        }
+        return;
+      }
+      e.preventDefault();
+      game.handleAction();
+    } else if (e.code === 'Escape') {
+      if (!elCodexModal.classList.contains('hidden')) {
+        elCodexModal.classList.add('hidden');
+      } else if (!elWorkshopModal.classList.contains('hidden')) {
+        elWorkshopModal.classList.add('hidden');
+      } else {
+        game.handleCancel();
+      }
+    } else if (e.code === 'KeyR') {
+      elWorkshopModal.classList.add('hidden');
+      elCodexModal.classList.add('hidden');
+      game.resetRun(true);
+    } else if (e.code === 'KeyM') {
+      game.toggleMute();
+    } else if (e.code === 'KeyU' && (game.state === 'aim_angle' || game.state === 'aim_power')) {
+      renderUpgradeCards(elWorkshopUpgrades, game);
+      elWorkshopModal.classList.remove('hidden');
+    } else if (e.code === 'KeyK') {
+      renderCodex(game);
+      elCodexModal.classList.remove('hidden');
+    }
+  });
+
+  window.addEventListener('keyup', (e) => {
+    if (isDiveKey(e.code)) game.setDiving(false);
+  });
+
+  elBtnMute.addEventListener('click', () => game.toggleMute());
+  elBtnRestartHud.addEventListener('click', () => {
+    elWorkshopModal.classList.add('hidden');
+    elCodexModal.classList.add('hidden');
+    game.resetRun(true);
+  });
+
+  elBtnOpenWorkshop.addEventListener('click', () => {
+    renderUpgradeCards(elWorkshopUpgrades, game);
+    elWorkshopModal.classList.remove('hidden');
+  });
+  elBtnCloseWorkshop.addEventListener('click', () => elWorkshopModal.classList.add('hidden'));
+  elBtnResetSave.addEventListener('click', () => {
+    if (window.confirm('Wirklich deinen gesamten Spielstand (Spice, Upgrades, Bestmarke & Kodex) zurücksetzen?')) {
+      game.resetSave();
+      renderUpgradeCards(elWorkshopUpgrades, game);
+      renderUpgradeCards(elSumUpgrades, game);
+      renderCodex(game);
+      updateUI('reset');
+    }
+  });
+
+  elBtnOpenCodex.addEventListener('click', () => {
+    renderCodex(game);
+    elCodexModal.classList.remove('hidden');
+  });
+  elBtnSummaryCodex.addEventListener('click', () => {
+    renderCodex(game);
+    elCodexModal.classList.remove('hidden');
+  });
+  elBtnCloseCodex.addEventListener('click', () => elCodexModal.classList.add('hidden'));
+
+  elBtnPlayAgain.addEventListener('click', () => {
+    elSummaryModal.classList.add('hidden');
+    game.resetRun(true);
+  });
+
+  // Main animation loop
+  let lastTime = performance.now();
+  function loop(now) {
+    const dt = (now - lastTime) * 0.001;
+    lastTime = now;
+    game.update(dt);
+    renderer.render(game, game.time);
+    requestAnimationFrame(loop);
+  }
+
+  game = new Game(updateUI);
+  updateUI('reset');
+  requestAnimationFrame(loop);
+})();

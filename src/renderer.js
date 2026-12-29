@@ -1,0 +1,1413 @@
+(function () {
+  window.TG = window.TG || {};
+  const { CONFIG, rgb } = window.TG;
+
+  class Renderer {
+    constructor(canvas) {
+      this.canvas = canvas;
+      this.ctx = canvas.getContext('2d');
+      this.width = window.innerWidth;
+      this.height = window.innerHeight;
+      this.dpr = 1;
+      this.stars = [];
+      for (let i = 0; i < 95; i++) {
+        this.stars.push({
+          x: Math.random(),
+          y: Math.random() * 0.52,
+          r: 0.7 + Math.random() * 1.6,
+          tw: Math.random() * Math.PI * 2
+        });
+      }
+      this.resize();
+    }
+
+    resize() {
+      this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+      this.width = window.innerWidth;
+      this.height = window.innerHeight;
+      this.canvas.width = Math.round(this.width * this.dpr);
+      this.canvas.height = Math.round(this.height * this.dpr);
+      this.canvas.style.width = this.width + 'px';
+      this.canvas.style.height = this.height + 'px';
+    }
+
+    render(game, time) {
+      const ctx = this.ctx;
+      const w = this.width;
+      const h = this.height;
+      const distMeters = Math.max(0, game.player.x / CONFIG.PIXELS_PER_METER);
+      const biome = game.terrain.getBiome(distMeters);
+
+      ctx.save();
+      ctx.scale(this.dpr, this.dpr);
+
+      // 1. Sky, stars, sun & twin Arrakis moons
+      this._drawSky(ctx, w, h, biome, game.camera, time);
+
+      // 2. Parallax ridges & distant world props
+      this._drawParallax(ctx, w, h, biome, game.camera, time);
+
+      // 3. Ambient desert wind streaks
+      this._drawWindStreaks(ctx, w, h, game.player, time);
+
+      // Camera transform + screen shake
+      const shakeX = game.shake > 0 ? (Math.random() - 0.5) * game.shake * 2 : 0;
+      const shakeY = game.shake > 0 ? (Math.random() - 0.5) * game.shake * 2 : 0;
+      const cam = game.camera;
+      const zoom = cam.zoom;
+
+      ctx.save();
+      ctx.translate(w * 0.5 + shakeX, h * 0.5 + shakeY);
+      ctx.scale(zoom, zoom);
+      ctx.translate(-cam.x, -cam.y);
+
+      const viewLeft = cam.x - (w * 0.55) / zoom;
+      const viewRight = cam.x + (w * 0.55) / zoom;
+      const viewBottom = cam.y + (h * 0.65) / zoom;
+
+      // 4. Entities behind dunes (thermals, geyser plumes, sandworms peeking out)
+      this._drawEntities(ctx, game, viewLeft, viewRight, time, 'back');
+
+      // 5. Dune terrain & surface zones
+      this._drawTerrain(ctx, game.terrain, biome, viewLeft, viewRight, viewBottom, time);
+
+      // 6. Launch cliff platform prop
+      if (viewLeft < 180) {
+        this._drawLaunchRamp(ctx, game.terrain, time);
+      }
+
+      // 7. Personal best flag marker
+      if (game.save.bestDistance > 15) {
+        const bx = game.save.bestDistance * CONFIG.PIXELS_PER_METER;
+        if (bx >= viewLeft - 80 && bx <= viewRight + 80) {
+          this._drawBestFlag(ctx, bx, game.terrain.getY(bx), game.save.bestDistance, time);
+        }
+      }
+
+      // 7b. Playful non-colliding desert signposts every ~220m
+      this._drawSignposts(ctx, game.terrain, viewLeft, viewRight);
+
+      // 8. Foreground entities (thumpers, mines, rings, rocks, drones, carryalls, shields)
+      this._drawEntities(ctx, game, viewLeft, viewRight, time, 'front');
+
+      // 9. Maker-hook tether lines during worm ride or grapple beam during carryall swing
+      if (game.state === 'worm_ride' && game.activeWorm) {
+        this._drawWormTethers(ctx, game.player, game.activeWorm, time);
+      } else if (game.state === 'carryall_swing' && game.activeCarryall) {
+        this._drawCarryallTether(ctx, game.player, game.activeCarryall, time);
+      }
+
+      // 10. Ornithopter
+      this._drawThopter(ctx, game.player, game, time);
+
+      // 11. World-space aiming gauge (when aiming)
+      if (game.state === 'aim_angle' || game.state === 'aim_power') {
+        this._drawAimGauge(ctx, game, time);
+      }
+
+      // 12. Particles & floating callouts
+      game.particles.render(ctx);
+
+      // 13. The Coriolis Sandstorm Wall
+      this._drawStormWall(ctx, game.stormX, viewLeft, viewBottom, cam.y - (h * 0.7) / zoom, time);
+
+      ctx.restore();
+
+      // 14. Off-screen high-altitude indicator
+      const screenPlayerY = (game.player.y - cam.y) * zoom + h * 0.5;
+      if (screenPlayerY < 26 && game.state !== 'summary') {
+        const screenPlayerX = Math.max(80, Math.min(w - 80, (game.player.x - cam.x) * zoom + w * 0.5));
+        const altMeters = Math.max(0, Math.round((game.terrain.getY(game.player.x) - game.player.y) / CONFIG.PIXELS_PER_METER));
+        ctx.save();
+        ctx.fillStyle = 'rgba(22, 13, 8, 0.85)';
+        ctx.strokeStyle = '#ffd37a';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(screenPlayerX - 42, 62, 84, 28, 14);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#ffd37a';
+        ctx.font = '800 13px "Segoe UI", system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`▲ ${altMeters} m`, screenPlayerX, 76);
+        ctx.restore();
+      }
+
+      // 15. Subtle high-speed edge lines
+      const spd = Math.hypot(game.player.vx, game.player.vy);
+      if (spd > 780 && game.state !== 'summary') {
+        this._drawSpeedLines(ctx, w, h, Math.min(1, (spd - 780) / 550), time);
+      }
+
+      // 16. Spice trance golden-violet aura overlay
+      if (game.spiceTranceTimer > 0) {
+        const alpha = Math.min(0.24, game.spiceTranceTimer * 0.14);
+        const grad = ctx.createRadialGradient(w * 0.5, h * 0.5, h * 0.25, w * 0.5, h * 0.5, Math.max(w, h) * 0.72);
+        grad.addColorStop(0, 'rgba(168, 85, 247, 0)');
+        grad.addColorStop(1, `rgba(168, 85, 247, ${alpha})`);
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, h);
+      }
+
+      ctx.restore();
+    }
+
+    _drawSky(ctx, w, h, biome, cam, time) {
+      const grad = ctx.createLinearGradient(0, 0, 0, h);
+      grad.addColorStop(0, rgb(biome.skyTop));
+      grad.addColorStop(0.56, rgb(biome.skyMid));
+      grad.addColorStop(1, rgb(biome.skyBottom));
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+
+      // Stars in deeper/twilight biomes
+      if (biome.stars > 0.02) {
+        ctx.save();
+        for (let i = 0; i < this.stars.length; i++) {
+          const s = this.stars[i];
+          const twinkle = 0.65 + 0.35 * Math.sin(time * 1.9 + s.tw);
+          ctx.globalAlpha = biome.stars * twinkle;
+          ctx.fillStyle = '#fff6e0';
+          ctx.beginPath();
+          ctx.arc(s.x * w, s.y * h, s.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // Arrakis giant desert sun with atmospheric halo
+      const sunX = w * 0.74 - ((cam.x * 0.004) % 90);
+      const sunY = h * 0.24;
+      const halo = ctx.createRadialGradient(sunX, sunY, 18, sunX, sunY, 210);
+      halo.addColorStop(0, rgb(biome.sunGlow, 0.58));
+      halo.addColorStop(0.45, rgb(biome.sunGlow, 0.16));
+      halo.addColorStop(1, rgb(biome.sunGlow, 0));
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(sunX, sunY, 210, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = rgb(biome.sunColor, 0.95);
+      ctx.beginPath();
+      ctx.arc(sunX, sunY, 54, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Twin Arrakis Moons (Krelln & Arvon)
+      if (biome.moonAlpha > 0.04) {
+        ctx.save();
+        ctx.globalAlpha = biome.moonAlpha;
+        ctx.fillStyle = '#f5e4cb';
+        ctx.beginPath();
+        ctx.arc(w * 0.22, h * 0.17, 26, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = rgb(biome.skyTop, 0.55);
+        ctx.beginPath();
+        ctx.arc(w * 0.22 + 9, h * 0.17 - 4, 23, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#e7d0b8';
+        ctx.beginPath();
+        ctx.arc(w * 0.29, h * 0.23, 12, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Wispy sunlit desert clouds drifting gently
+      ctx.save();
+      ctx.fillStyle = rgb(biome.crest, 0.16);
+      for (let i = 0; i < 4; i++) {
+        const cw = 150 + (i % 3) * 55;
+        const ch = 16 + (i % 2) * 8;
+        const cx = ((w + 260) - (((time * (6 + i * 2) + cam.x * 0.03 + i * 370) % (w + 360)))) - 80;
+        const cy = h * (0.14 + (i % 3) * 0.085);
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, cw * 0.5, ch, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx - cw * 0.22, cy + 5, cw * 0.3, ch * 0.72, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx + cw * 0.24, cy + 4, cw * 0.28, ch * 0.68, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    _drawParallax(ctx, w, h, biome, cam, time) {
+      const layers = [
+        { factor: 0.06, baseY: h * 0.62, amp: 52, freq: 0.0024, color: biome.ridge1, mesa: true },
+        { factor: 0.14, baseY: h * 0.70, amp: 44, freq: 0.0038, color: biome.ridge2, mesa: false },
+        { factor: 0.24, baseY: h * 0.78, amp: 34, freq: 0.0056, color: biome.ridge3, mesa: false }
+      ];
+
+      layers.forEach((layer, idx) => {
+        ctx.fillStyle = rgb(layer.color);
+        ctx.beginPath();
+        ctx.moveTo(0, h);
+        const scroll = cam.x * layer.factor;
+        const step = 28;
+        for (let sx = 0; sx <= w + step; sx += step) {
+          const wx = sx + scroll;
+          let y = layer.baseY + Math.sin(wx * layer.freq + idx * 2) * layer.amp + Math.cos(wx * layer.freq * 2.1) * (layer.amp * 0.38);
+          if (layer.mesa) {
+            // Flat-topped rocky Arrakis mesas
+            const ridge = Math.sin(wx * 0.0014 + 0.7);
+            if (ridge > 0.58) y -= 58;
+            else if (ridge > 0.42) y -= (ridge - 0.42) / 0.16 * 58;
+          }
+          ctx.lineTo(sx, y);
+        }
+        ctx.lineTo(w, h);
+        ctx.closePath();
+        ctx.fill();
+
+        // Distant Sietch rock fortress towers with tiny warm lit windows
+        if (idx === 0) {
+          const sx = ((680 - scroll * 0.5) % (w + 520) + (w + 520)) % (w + 520) - 200;
+          const sy = layer.baseY + Math.sin((sx + scroll) * layer.freq) * layer.amp;
+          ctx.save();
+          ctx.fillStyle = rgb(layer.color);
+          ctx.fillRect(sx - 26, sy - 64, 18, 68);
+          ctx.fillRect(sx - 8, sy - 86, 22, 90);
+          ctx.fillRect(sx + 14, sy - 50, 14, 54);
+          ctx.fillStyle = 'rgba(255, 220, 130, 0.65)';
+          for (let wy = 0; wy < 3; wy++) {
+            ctx.fillRect(sx - 1 + (wy % 2) * 5, sy - 74 + wy * 16, 4, 5);
+          }
+          ctx.fillRect(sx - 19, sy - 50, 4, 4);
+          ctx.restore();
+        }
+
+        // Distant tiny Harvester plume on middle ridge
+        if (idx === 1) {
+          const hx = ((1100 - scroll * 0.75) % (w + 400) + (w + 400)) % (w + 400) - 200;
+          const hy = layer.baseY + Math.sin((hx + scroll) * layer.freq + 2) * layer.amp;
+          ctx.save();
+          ctx.fillStyle = rgb(biome.crest, 0.25);
+          for (let p = 0; p < 4; p++) {
+            const drift = Math.sin(time * 0.8 + p) * 6;
+            ctx.beginPath();
+            ctx.arc(hx - p * 12 + drift, hy - 6 - p * 8, 7 + p * 5, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+      });
+    }
+
+    _drawWindStreaks(ctx, w, h, player, time) {
+      const speedFactor = Math.max(0.35, Math.min(2.2, Math.abs(player.vx) / 420));
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255, 232, 188, 0.16)';
+      ctx.lineWidth = 1.5;
+      for (let i = 0; i < 12; i++) {
+        const len = 65 + (i % 4) * 35;
+        const speed = (140 + (i % 5) * 45) * speedFactor;
+        const x = w - (((time * speed + i * 213) % (w + len * 2)) - len);
+        const y = ((i * 89 + 40) % (h * 0.78));
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + len, y - 4);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    _drawSpeedLines(ctx, w, h, intensity, time) {
+      ctx.save();
+      ctx.strokeStyle = `rgba(255, 238, 200, ${0.28 * intensity})`;
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 10; i++) {
+        const y = ((i * 107 + Math.floor(time * 60) * 19) % h);
+        const len = 80 + (i % 3) * 70;
+        const x = i % 2 === 0 ? w - len - ((time * 900 + i * 90) % 140) : ((time * 750 + i * 70) % 120);
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + len, y);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    _drawTerrain(ctx, terrain, biome, viewLeft, viewRight, viewBottom, time) {
+      const startX = Math.floor(viewLeft / 16) * 16 - 16;
+      const endX = Math.ceil(viewRight / 16) * 16 + 16;
+      const step = 16;
+
+      // Main sand polygon gradient
+      const grad = ctx.createLinearGradient(0, -160, 0, viewBottom);
+      grad.addColorStop(0, rgb(biome.sandTop));
+      grad.addColorStop(0.45, rgb(biome.sandMid));
+      grad.addColorStop(1, rgb(biome.sandDeep));
+
+      ctx.beginPath();
+      ctx.moveTo(startX, viewBottom);
+      for (let x = startX; x <= endX; x += step) {
+        ctx.lineTo(x, terrain.getY(x));
+      }
+      ctx.lineTo(endX, viewBottom);
+      ctx.closePath();
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      // Secondary dune shadow contour slightly below crest
+      ctx.beginPath();
+      for (let x = startX; x <= endX; x += step) {
+        const y = terrain.getY(x) + 14 + Math.sin(x * 0.015) * 4;
+        if (x === startX) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.strokeStyle = rgb(biome.sandDeep, 0.25);
+      ctx.lineWidth = 10;
+      ctx.stroke();
+
+      // Sunlit dune crest highlight
+      ctx.beginPath();
+      for (let x = startX; x <= endX; x += step) {
+        const y = terrain.getY(x);
+        if (x === startX) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.strokeStyle = rgb(biome.crest, 0.9);
+      ctx.lineWidth = 5;
+      ctx.lineJoin = 'round';
+      ctx.stroke();
+
+      // Special terrain zones: Glass Ramp, Spice Field & Quicksand
+      const zones = terrain.getZonesInRange(startX, endX);
+      for (let i = 0; i < zones.length; i++) {
+        const z = zones[i];
+        if (z.type === 'spice_field') {
+          ctx.save();
+          // Rich cinnamon-violet Melange deposit blended along the dune surface
+          ctx.beginPath();
+          for (let x = z.x1; x <= z.x2; x += 10) {
+            const y = terrain.getY(x) + 1;
+            if (x === z.x1) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          }
+          ctx.strokeStyle = 'rgba(139, 92, 246, 0.62)';
+          ctx.lineWidth = 22;
+          ctx.lineCap = 'round';
+          ctx.stroke();
+
+          ctx.strokeStyle = '#c084fc';
+          ctx.lineWidth = 8;
+          ctx.shadowColor = '#a855f7';
+          ctx.shadowBlur = 12;
+          ctx.stroke();
+
+          ctx.strokeStyle = '#fde68a';
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+
+          // Crystalline glints & rising violet-gold Spice motes right off the sand
+          ctx.shadowBlur = 6;
+          for (let gx = z.x1 + 22; gx < z.x2 - 18; gx += 32) {
+            const gy = terrain.getY(gx);
+            const lift = ((time * 24 + gx * 0.7) % 28);
+            const alpha = Math.sin((lift / 28) * Math.PI);
+            ctx.fillStyle = gx % 64 < 32 ? `rgba(233, 213, 255, ${alpha * 0.85})` : `rgba(253, 230, 138, ${alpha * 0.8})`;
+            ctx.beginPath();
+            ctx.arc(gx + Math.sin(time * 2 + gx) * 5, gy - 4 - lift, 2.6, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        } else if (z.type === 'glass') {
+          ctx.save();
+          ctx.beginPath();
+          for (let x = z.x1; x <= z.x2; x += 8) {
+            const y = terrain.getY(x);
+            if (x === z.x1) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          }
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 11;
+          ctx.lineCap = 'round';
+          ctx.shadowColor = '#38bdf8';
+          ctx.shadowBlur = 14;
+          ctx.stroke();
+
+          ctx.strokeStyle = '#e0f2fe';
+          ctx.lineWidth = 4;
+          ctx.stroke();
+
+          // Shimmer glints
+          for (let gx = z.x1 + 18; gx < z.x2 - 12; gx += 34) {
+            const gy = terrain.getY(gx) - 2;
+            const pulse = 0.4 + 0.6 * Math.abs(Math.sin(time * 4 + gx * 0.05));
+            ctx.fillStyle = `rgba(224,242,254,${pulse})`;
+            ctx.beginPath();
+            ctx.arc(gx, gy, 3.2, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        } else if (z.type === 'quicksand') {
+          ctx.save();
+          ctx.beginPath();
+          for (let x = z.x1; x <= z.x2; x += 8) {
+            const y = terrain.getY(x);
+            if (x === z.x1) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          }
+          ctx.strokeStyle = '#78350f';
+          ctx.lineWidth = 14;
+          ctx.lineCap = 'round';
+          ctx.stroke();
+
+          ctx.strokeStyle = '#b45309';
+          ctx.lineWidth = 5;
+          ctx.stroke();
+
+          // Bubbling ripples
+          for (let bx = z.x1 + 20; bx < z.x2 - 20; bx += 30) {
+            const by = terrain.getY(bx) + 3;
+            const r = 3 + ((time * 9 + bx) % 7);
+            ctx.strokeStyle = `rgba(253, 230, 138, ${Math.max(0, 1 - r / 10) * 0.6})`;
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.ellipse(bx, by, r * 1.6, r * 0.5, 0, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+      }
+
+      // Subtle foreground sand ripple lines & desert pebbles for tactile richness
+      ctx.save();
+      ctx.strokeStyle = rgb(biome.sandDeep, 0.16);
+      ctx.lineWidth = 2;
+      const firstRip = Math.floor(startX / 120) * 120;
+      for (let rx = firstRip; rx <= endX; rx += 120) {
+        const ry = terrain.getY(rx) + 42 + ((Math.abs(rx * 13) % 45));
+        ctx.beginPath();
+        ctx.moveTo(rx, ry);
+        ctx.quadraticCurveTo(rx + 26, ry - 4, rx + 54, ry + 1);
+        ctx.stroke();
+
+        // Tiny sand pebble
+        ctx.fillStyle = rgb(biome.sandDeep, 0.3);
+        ctx.beginPath();
+        ctx.ellipse(rx + 74, terrain.getY(rx + 74) + 26, 4.5, 2.2, 0.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    _drawLaunchRamp(ctx, terrain, time) {
+      const y = terrain.getY(0);
+      ctx.save();
+      // Basalt outpost ledge beneath launch perch
+      ctx.fillStyle = '#3f281b';
+      ctx.beginPath();
+      ctx.moveTo(-120, y + 60);
+      ctx.lineTo(-95, y);
+      ctx.lineTo(82, y);
+      ctx.lineTo(105, y + 20);
+      ctx.lineTo(80, y + 75);
+      ctx.closePath();
+      ctx.fill();
+
+      // Metallic launch rail
+      ctx.fillStyle = '#78716c';
+      ctx.fillRect(-46, y - 5, 118, 7);
+
+      // Beacon light pole
+      ctx.strokeStyle = '#57534e';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(-62, y);
+      ctx.lineTo(-62, y - 56);
+      ctx.stroke();
+
+      const blink = 0.45 + 0.55 * Math.sin(time * 5);
+      ctx.fillStyle = `rgba(251, 191, 36, ${blink})`;
+      ctx.shadowColor = '#f59e0b';
+      ctx.shadowBlur = 14;
+      ctx.beginPath();
+      ctx.arc(-62, y - 58, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    _drawBestFlag(ctx, x, y, distMeters, time) {
+      ctx.save();
+      ctx.strokeStyle = '#fde68a';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x, y - 78);
+      ctx.stroke();
+
+      const wave = Math.sin(time * 5) * 6;
+      ctx.fillStyle = '#d97706';
+      ctx.beginPath();
+      ctx.moveTo(x, y - 78);
+      ctx.quadraticCurveTo(x + 26, y - 72 + wave, x + 52, y - 64 - wave * 0.4);
+      ctx.lineTo(x, y - 50);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = '#fef3c7';
+      ctx.font = '800 11px "Segoe UI", system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`BEST ${Math.round(distMeters)}m`, x + 2, y - 88);
+      ctx.restore();
+    }
+
+    _drawSignposts(ctx, terrain, viewLeft, viewRight) {
+      const labels = [
+        'ARRAKEEN →',
+        'ACHTUNG WÜRMER!',
+        'KEIN PARKEN!',
+        'SPICE VORAUS!',
+        'VORSICHT: DÜNE',
+        'GRATIS-TURBO →'
+      ];
+      const interval = 2640; // ~220m
+      const firstIdx = Math.max(1, Math.floor(viewLeft / interval));
+      const lastIdx = Math.ceil(viewRight / interval);
+      for (let idx = firstIdx; idx <= lastIdx; idx++) {
+        const x = idx * interval;
+        const y = terrain.getY(x);
+        const text = labels[(idx - 1) % labels.length];
+        const tilt = (idx % 2 === 0 ? 1 : -1) * 0.08;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(tilt);
+        // Wooden post
+        ctx.fillStyle = '#5c3d28';
+        ctx.fillRect(-3, -54, 6, 62);
+        // Painted desert sign board
+        ctx.font = '800 10px "Segoe UI", system-ui, sans-serif';
+        const tw = Math.max(76, ctx.measureText(text).width + 16);
+        ctx.fillStyle = '#925e34';
+        ctx.strokeStyle = '#3d2412';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(-tw * 0.5, -62, tw, 22, 4);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#fef3c7';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(text, 0, -51);
+        ctx.restore();
+      }
+    }
+
+    _drawEntities(ctx, game, viewLeft, viewRight, time, layer) {
+      const ents = game.entities.entities;
+      for (let i = 0; i < ents.length; i++) {
+        const e = ents[i];
+        const margin = e.type === 'sandworm' ? e.length * 0.75 + 220 : 280;
+        if (e.x < viewLeft - margin || e.x > viewRight + margin) continue;
+
+        if (layer === 'back') {
+          if (e.type === 'thermal') this._drawThermal(ctx, e, time);
+          else if (e.type === 'geyser') this._drawGeyser(ctx, e, time);
+          else if (e.type === 'sandworm') this._drawSandworm(ctx, e, time);
+        } else {
+          if (e.type === 'thumper') this._drawThumper(ctx, e, time);
+          else if (e.type === 'wind_cell' && !e.dead) this._drawWindCell(ctx, e, time);
+          else if (e.type === 'mine' && !e.dead) this._drawMine(ctx, e, time);
+          else if (e.type === 'rock' && !e.dead) this._drawRock(ctx, e);
+          else if (e.type === 'drone' && !e.dead) this._drawDrone(ctx, e, time);
+          else if (e.type === 'carryall') this._drawCarryall(ctx, e, time);
+          else if (e.type === 'shield_pickup' && !e.dead) this._drawShieldPickup(ctx, e, time);
+        }
+      }
+    }
+
+    _drawThermal(ctx, e, time) {
+      ctx.save();
+      const grad = ctx.createLinearGradient(e.x, e.y, e.x, e.y - e.height);
+      grad.addColorStop(0, 'rgba(255, 232, 170, 0.24)');
+      grad.addColorStop(0.55, 'rgba(255, 240, 200, 0.14)');
+      grad.addColorStop(1, 'rgba(255, 240, 200, 0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(e.x - e.width * 0.5, e.y - e.height, e.width, e.height);
+
+      // Animated rising air ribbons
+      ctx.strokeStyle = 'rgba(255, 245, 214, 0.48)';
+      ctx.lineWidth = 2.5;
+      ctx.lineCap = 'round';
+      for (let i = 0; i < 4; i++) {
+        const rx = e.x - e.width * 0.32 + i * (e.width * 0.22);
+        const offset = ((time * 150 + i * 95) % e.height);
+        const ry = e.y - offset;
+        const alpha = Math.sin((offset / e.height) * Math.PI);
+        ctx.globalAlpha = alpha * 0.65;
+        ctx.beginPath();
+        ctx.moveTo(rx + Math.sin(time * 3 + i) * 6, ry + 24);
+        ctx.quadraticCurveTo(rx - Math.sin(time * 3 + i) * 8, ry, rx + Math.sin(time * 3 + i) * 5, ry - 26);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    _drawGeyser(ctx, e, time) {
+      ctx.save();
+      // Glowing violet-gold fissure on the sand
+      const glow = ctx.createRadialGradient(e.x, e.y, 4, e.x, e.y, 48);
+      glow.addColorStop(0, 'rgba(192, 132, 252, 0.85)');
+      glow.addColorStop(0.5, 'rgba(168, 85, 247, 0.35)');
+      glow.addColorStop(1, 'rgba(168, 85, 247, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.ellipse(e.x, e.y, 48, 18, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rising preview mist or full eruption plume
+      const eruptBoost = e.eruptTimer > 0 ? 1 + (e.eruptTimer / 0.9) * 2.8 : 0.65 + Math.sin(time * 4 + e.phase) * 0.2;
+      const plumeH = 92 * eruptBoost;
+      const plumeW = e.eruptTimer > 0 ? 34 : 20;
+      const pGrad = ctx.createLinearGradient(e.x, e.y, e.x, e.y - plumeH);
+      pGrad.addColorStop(0, 'rgba(233, 213, 255, 0.85)');
+      pGrad.addColorStop(0.45, 'rgba(168, 85, 247, 0.55)');
+      pGrad.addColorStop(1, 'rgba(251, 191, 36, 0)');
+      ctx.fillStyle = pGrad;
+      ctx.beginPath();
+      ctx.moveTo(e.x - 14, e.y + 2);
+      ctx.lineTo(e.x - plumeW, e.y - plumeH);
+      ctx.lineTo(e.x + plumeW, e.y - plumeH);
+      ctx.lineTo(e.x + 14, e.y + 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    _drawSandworm(ctx, e, time) {
+      ctx.save();
+      const segCount = e.segCount || 12;
+      const segSpacing = e.length / segCount;
+      const isColossal = e.sizeTier === 'colossal';
+      const isGrand = isColossal || e.sizeTier === 'giant';
+      const headX = e.x + e.length * 0.44;
+      const headWiggle = Math.sin(time * (isColossal ? 2.8 : isGrand ? 3.8 : 5.2)) * (isColossal ? 12 : isGrand ? 7 : 5);
+
+      // Ground dust disturbance & bow wave ahead of the RIGHT-facing mouth
+      ctx.fillStyle = isGrand ? 'rgba(235, 186, 114, 0.45)' : 'rgba(235, 186, 114, 0.35)';
+      for (let i = 0; i < (isColossal ? 7 : isGrand ? 5 : 4); i++) {
+        const dx = headX + 18 - i * (e.length * 0.22) + Math.sin(time * 6 + i) * 6;
+        ctx.beginPath();
+        ctx.ellipse(dx, e.groundY + 5, e.bodyHeight * (i === 0 ? 0.72 : 0.48), e.bodyHeight * 0.2, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Draw segmented body from tail (LEFT) to head (RIGHT)
+      for (let i = segCount - 1; i >= 0; i--) {
+        const t = i / (segCount - 1);
+        const sx = headX - i * segSpacing * 0.88;
+        const arch = Math.sin((1 - t) * Math.PI) * (e.bodyHeight * 0.52) * e.breach;
+        const wiggle = Math.sin(time * (isColossal ? 2.8 : isGrand ? 3.8 : 5.2) + i * 0.65) * (isColossal ? 12 : isGrand ? 7 : 5);
+        const sy = e.y - arch + wiggle + t * (e.bodyHeight * 0.44);
+        const rad = e.bodyHeight * (0.46 + (1 - t) * 0.16);
+
+        const sg = ctx.createRadialGradient(sx + rad * 0.18, sy - rad * 0.35, 4, sx, sy, rad * 1.25);
+        if (isGrand) {
+          sg.addColorStop(0, '#d8aa6a');
+          sg.addColorStop(0.5, '#7c4d24');
+          sg.addColorStop(1, '#2b1608');
+        } else {
+          sg.addColorStop(0, '#c89558');
+          sg.addColorStop(0.55, '#8c5a30');
+          sg.addColorStop(1, '#432712');
+        }
+        ctx.fillStyle = sg;
+        ctx.beginPath();
+        ctx.arc(sx, sy, rad, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Armor ring seam (facing right)
+        ctx.strokeStyle = 'rgba(54, 28, 12, 0.7)';
+        ctx.lineWidth = isColossal ? 6 : isGrand ? 4 : 3;
+        ctx.beginPath();
+        ctx.arc(sx, sy, rad * 0.92, Math.PI * 0.25, Math.PI * 1.75);
+        ctx.stroke();
+
+        // Dorsal ridge highlight on rideable back segments
+        if (i >= 1 && i <= Math.floor(segCount * 0.68)) {
+          ctx.fillStyle = isGrand ? 'rgba(254, 240, 138, 0.52)' : 'rgba(255, 214, 145, 0.45)';
+          ctx.beginPath();
+          ctx.ellipse(sx, sy - rad * 0.7, rad * 0.54, isColossal ? 12 : isGrand ? 7 : 5, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // Open iconic circular maw with inward teeth on the RIGHT front head!
+      const hx = headX + 8;
+      const hy = e.y + headWiggle;
+      const mr = e.bodyHeight * 0.62;
+      ctx.fillStyle = '#5c361a';
+      ctx.beginPath();
+      ctx.ellipse(hx, hy, mr * 0.74, mr, 0.14, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Glowing deep throat gradient
+      const mGrad = ctx.createRadialGradient(hx + 2, hy, 2, hx + 2, hy, mr * 0.85);
+      mGrad.addColorStop(0, '#140401');
+      mGrad.addColorStop(0.65, '#3b1106');
+      mGrad.addColorStop(1, '#7c3416');
+      ctx.fillStyle = mGrad;
+      ctx.beginPath();
+      ctx.ellipse(hx + 3, hy, mr * 0.55, mr * 0.82, 0.14, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Inward amber baleen/crysknife teeth
+      const toothCount = isColossal ? 18 : isGrand ? 13 : 10;
+      ctx.strokeStyle = '#fde68a';
+      ctx.lineWidth = isColossal ? 4 : isGrand ? 3 : 2.2;
+      for (let a = 0; a < toothCount; a++) {
+        const ang = (a / toothCount) * Math.PI * 2;
+        const tx = hx + 3 + Math.cos(ang) * mr * 0.55;
+        const ty = hy + Math.sin(ang) * mr * 0.82;
+        const ix = hx + 3 + Math.cos(ang) * mr * 0.24;
+        const iy = hy + Math.sin(ang) * mr * 0.34;
+        ctx.beginPath();
+        ctx.moveTo(tx, ty);
+        ctx.lineTo(ix, iy);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    _drawThumper(ctx, e, time) {
+      const pump = Math.abs(Math.sin(time * 5.5 + e.phase));
+      const pistonY = e.y - 34 - pump * 16;
+      ctx.save();
+      // Base stake
+      ctx.fillStyle = '#57534e';
+      ctx.fillRect(e.x - 10, e.y - 36, 20, 42);
+      // Expanding seismic pulse ring
+      const pulse = (time * 1.4 + e.phase) % 1;
+      ctx.strokeStyle = `rgba(251, 191, 36, ${(1 - pulse) * 0.55})`;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.ellipse(e.x, e.y, 18 + pulse * 52, 6 + pulse * 14, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      // Piston rod & amber cap
+      ctx.fillStyle = '#d6d3d1';
+      ctx.fillRect(e.x - 4, pistonY, 8, 22);
+      ctx.fillStyle = '#f59e0b';
+      ctx.strokeStyle = '#fef3c7';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(e.x - 16, pistonY - 12, 32, 13, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    _drawWindCell(ctx, e, time) {
+      ctx.save();
+      const bob = Math.sin(time * 4.2 + e.phase) * 6;
+      const y = e.y + bob;
+      ctx.translate(e.x, y);
+
+      // Soft emerald aura
+      const aura = ctx.createRadialGradient(0, 0, 4, 0, 0, 34);
+      aura.addColorStop(0, 'rgba(52, 211, 153, 0.55)');
+      aura.addColorStop(1, 'rgba(52, 211, 153, 0)');
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(0, 0, 34, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 3 rotating wind-turbine vanes
+      ctx.save();
+      ctx.rotate(time * 4.4 + e.phase);
+      ctx.strokeStyle = '#6ee7b7';
+      ctx.fillStyle = 'rgba(167, 243, 208, 0.65)';
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 3; i++) {
+        ctx.rotate((Math.PI * 2) / 3);
+        ctx.beginPath();
+        ctx.ellipse(0, -15, 5, 11, 0.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Central brass-emerald capacitor core
+      ctx.fillStyle = '#064e3b';
+      ctx.strokeStyle = '#fde68a';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(0, 0, 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Tiny bolt icon
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.moveTo(2, -6);
+      ctx.lineTo(-4, 1);
+      ctx.lineTo(0, 1);
+      ctx.lineTo(-2, 6);
+      ctx.lineTo(4, -1);
+      ctx.lineTo(0, -1);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    _drawMine(ctx, e, time) {
+      ctx.save();
+      const blink = 0.5 + 0.5 * Math.sin(time * 9 + e.phase);
+      // Warning glow
+      ctx.fillStyle = `rgba(239, 68, 68, ${0.18 + blink * 0.25})`;
+      ctx.beginPath();
+      ctx.arc(e.x, e.y - 10, 34, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Metal dome
+      ctx.fillStyle = '#292524';
+      ctx.strokeStyle = '#78716c';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(e.x, e.y - 2, 19, Math.PI, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Blinking crimson core
+      ctx.fillStyle = `rgba(255, 70, 70, ${0.45 + blink * 0.55})`;
+      ctx.shadowColor = '#ef4444';
+      ctx.shadowBlur = 12;
+      ctx.beginPath();
+      ctx.arc(e.x, e.y - 11, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    _drawRock(ctx, e) {
+      ctx.save();
+      const hw = e.width * 0.5;
+      ctx.fillStyle = '#2d241f';
+      ctx.beginPath();
+      ctx.moveTo(e.x - hw, e.y + 8);
+      ctx.lineTo(e.x - hw * 0.65, e.y - e.height * 0.62);
+      ctx.lineTo(e.x - 4, e.y - e.height);
+      ctx.lineTo(e.x + hw * 0.45, e.y - e.height * 0.72);
+      ctx.lineTo(e.x + hw, e.y + 8);
+      ctx.closePath();
+      ctx.fill();
+
+      // Sunlit rock facet
+      ctx.fillStyle = '#5c4636';
+      ctx.beginPath();
+      ctx.moveTo(e.x - 4, e.y - e.height);
+      ctx.lineTo(e.x + hw * 0.45, e.y - e.height * 0.72);
+      ctx.lineTo(e.x + hw, e.y + 8);
+      ctx.lineTo(e.x + 2, e.y + 8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    _drawDrone(ctx, e, time) {
+      ctx.save();
+      // Red scanner cone below
+      const coneGrad = ctx.createLinearGradient(e.x, e.y, e.x, e.y + 78);
+      coneGrad.addColorStop(0, 'rgba(239, 68, 68, 0.4)');
+      coneGrad.addColorStop(1, 'rgba(239, 68, 68, 0)');
+      ctx.fillStyle = coneGrad;
+      ctx.beginPath();
+      ctx.moveTo(e.x - 6, e.y + 10);
+      ctx.lineTo(e.x - 32, e.y + 78);
+      ctx.lineTo(e.x + 32, e.y + 78);
+      ctx.lineTo(e.x + 6, e.y + 10);
+      ctx.closePath();
+      ctx.fill();
+
+      // Metallic Harkonnen sphere
+      ctx.fillStyle = '#1f2937';
+      ctx.strokeStyle = '#9ca3af';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(e.x, e.y, e.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Rotor blades hint
+      const rSpan = 28 + Math.sin(time * 38) * 6;
+      ctx.strokeStyle = 'rgba(209, 213, 219, 0.7)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(e.x - rSpan, e.y - e.radius - 4);
+      ctx.lineTo(e.x + rSpan, e.y - e.radius - 4);
+      ctx.stroke();
+
+      // Crimson eye
+      ctx.fillStyle = '#ef4444';
+      ctx.shadowColor = '#ef4444';
+      ctx.shadowBlur = 12;
+      ctx.beginPath();
+      ctx.arc(e.x - 7, e.y + 1, 6, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Subtle stomp hint chevron above
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = 'rgba(253, 230, 138, 0.65)';
+      ctx.lineWidth = 2;
+      const bounce = Math.sin(time * 6) * 3;
+      ctx.beginPath();
+      ctx.moveTo(e.x - 7, e.y - e.radius - 18 + bounce);
+      ctx.lineTo(e.x, e.y - e.radius - 11 + bounce);
+      ctx.lineTo(e.x + 7, e.y - e.radius - 18 + bounce);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    _drawCarryall(ctx, e, time) {
+      ctx.save();
+      // Tractor / grapple beam underneath
+      const beamGrad = ctx.createLinearGradient(e.x, e.y + 20, e.x, e.y + 135);
+      beamGrad.addColorStop(0, 'rgba(56, 189, 248, 0.45)');
+      beamGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+      ctx.fillStyle = beamGrad;
+      ctx.beginPath();
+      ctx.moveTo(e.x - 24, e.y + 20);
+      ctx.lineTo(e.x - 58, e.y + 135);
+      ctx.lineTo(e.x + 58, e.y + 135);
+      ctx.lineTo(e.x + 24, e.y + 20);
+      ctx.closePath();
+      ctx.fill();
+
+      // Heavy industrial fuselage
+      ctx.fillStyle = '#334155';
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(e.x - 68, e.y - 18, 136, 36, 14);
+      ctx.fill();
+      ctx.stroke();
+
+      // Swept top wing bar
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(e.x - 52, e.y - 30, 104, 12);
+
+      // Glowing engine jets
+      const flick = 0.65 + 0.35 * Math.sin(time * 24);
+      ctx.fillStyle = `rgba(56, 189, 248, ${flick})`;
+      ctx.shadowColor = '#38bdf8';
+      ctx.shadowBlur = 12;
+      ctx.beginPath();
+      ctx.ellipse(e.x + 68, e.y + 2, 12 * flick, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(e.x - 38, e.y + 4, 5, 0, Math.PI * 2);
+      ctx.arc(e.x + 12, e.y + 4, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    _drawShieldPickup(ctx, e, time) {
+      ctx.save();
+      const y = e.y + Math.sin(time * 4 + e.phase) * 6;
+      ctx.translate(e.x, y);
+      ctx.rotate(time * 1.1);
+      ctx.shadowColor = '#22d3ee';
+      ctx.shadowBlur = 16;
+      ctx.fillStyle = 'rgba(34, 211, 238, 0.22)';
+      ctx.strokeStyle = '#67e8f9';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        const px = Math.cos(a) * e.radius;
+        const py = Math.sin(a) * e.radius;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#e0f2fe';
+      ctx.beginPath();
+      ctx.arc(0, 0, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    _drawWormTethers(ctx, player, worm, time) {
+      ctx.save();
+      ctx.strokeStyle = '#fde68a';
+      ctx.lineWidth = worm.sizeTier === 'colossal' ? 3.5 : 2.5;
+      ctx.beginPath();
+      ctx.moveTo(player.x + 12, player.y + 4);
+      ctx.lineTo(worm.x + worm.length * 0.34, worm.y - worm.bodyHeight * 0.42 + Math.sin(time * 12) * 3);
+      ctx.moveTo(player.x - 4, player.y + 5);
+      ctx.lineTo(worm.x + worm.length * 0.16, worm.y - worm.bodyHeight * 0.56 + Math.cos(time * 12) * 3);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    _drawCarryallTether(ctx, player, carryall) {
+      ctx.save();
+      ctx.strokeStyle = '#7dd3fc';
+      ctx.lineWidth = 3;
+      ctx.shadowColor = '#38bdf8';
+      ctx.shadowBlur = 10;
+      ctx.beginPath();
+      ctx.moveTo(carryall.x, carryall.y + 18);
+      ctx.lineTo(player.x, player.y - 6);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    _drawThopter(ctx, p, game, time) {
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.angle);
+
+      const speed = Math.hypot(p.vx, p.vy);
+      const diveFold = p.diveLerp || 0;
+      const wingFreq = p.flapAnim > 0 ? 52 : p.onGround ? 10 : Math.min(38, 18 + speed * 0.018);
+      const wingAmp = (p.flapAnim > 0 ? 1.1 : p.onGround ? 0.14 : 0.72) * (1 - diveFold * 0.72);
+      const w1 = Math.sin(time * wingFreq) * wingAmp;
+      const w2 = Math.sin(time * wingFreq + 1.55) * wingAmp;
+
+      // Aerodynamic slipstream lines while Nose-Diving in mid-air
+      if (game.isDiving && game.state === 'flying' && !p.onGround) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(254, 240, 138, 0.52)';
+        ctx.lineWidth = 2;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-12, -13);
+        ctx.lineTo(-56 - Math.random() * 14, -13);
+        ctx.moveTo(-8, 10);
+        ctx.lineTo(-48 - Math.random() * 14, 10);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Launch / boost thruster flame
+      if (game.state === 'launching' || game.launchFlameTimer > 0) {
+        const fl = 28 + Math.random() * 24;
+        const fg = ctx.createLinearGradient(-16, 0, -16 - fl, 0);
+        fg.addColorStop(0, '#fef9c3');
+        fg.addColorStop(0.4, '#f59e0b');
+        fg.addColorStop(1, 'rgba(239, 68, 68, 0)');
+        ctx.fillStyle = fg;
+        ctx.beginPath();
+        ctx.moveTo(-16, -6);
+        ctx.lineTo(-16 - fl, 0);
+        ctx.lineTo(-16, 6);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Spice trance trail glow
+      if (game.spiceTranceTimer > 0) {
+        ctx.shadowColor = '#c084fc';
+        ctx.shadowBlur = 22;
+      }
+
+      // Back pair of articulated dragonfly wings (veined translucent blades)
+      ctx.save();
+      ctx.translate(-3, -4);
+      ctx.rotate(-0.6 + w2 * 0.7 + diveFold * 0.52);
+      ctx.fillStyle = 'rgba(235, 224, 198, 0.34)';
+      ctx.strokeStyle = 'rgba(214, 198, 165, 0.78)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.ellipse(-20, -4, 24, 5.2, -0.15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(214, 198, 165, 0.42)';
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.moveTo(-2, -1);
+      ctx.lineTo(-42, -7);
+      ctx.stroke();
+      ctx.restore();
+
+      // Tail boom with small stabilizer fin
+      ctx.fillStyle = '#574c42';
+      ctx.strokeStyle = '#29221c';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(-10, -3);
+      ctx.lineTo(-34, -1);
+      ctx.lineTo(-40, -9);
+      ctx.lineTo(-32, 3);
+      ctx.lineTo(-10, 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Sleek armored fuselage (NO landing skids — slides directly on its polished belly!)
+      const bodyGrad = ctx.createLinearGradient(0, -10, 0, 10);
+      bodyGrad.addColorStop(0, '#cfc0aa');
+      bodyGrad.addColorStop(0.5, '#7c6e5e');
+      bodyGrad.addColorStop(1, '#3c332b');
+      ctx.fillStyle = bodyGrad;
+      ctx.beginPath();
+      ctx.moveTo(-16, -2);
+      ctx.quadraticCurveTo(-4, -12, 14, -6);
+      ctx.lineTo(28, 1);
+      ctx.quadraticCurveTo(16, 10, -12, 8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#1f1914';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      // Polished bronze-copper belly-slide plate with warm friction glow when sliding
+      ctx.save();
+      if (p.onGround && speed > 140) {
+        ctx.shadowColor = '#fbbf24';
+        ctx.shadowBlur = 12;
+      }
+      ctx.strokeStyle = p.onGround && speed > 140 ? '#fde047' : '#d99b52';
+      ctx.lineWidth = 3.2;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-11, 7.5);
+      ctx.quadraticCurveTo(6, 10.5, 25, 2.5);
+      ctx.stroke();
+      ctx.restore();
+
+      // Riveted fuselage seam detail
+      ctx.strokeStyle = 'rgba(30, 20, 12, 0.45)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(-4, -8);
+      ctx.lineTo(-2, 7);
+      ctx.moveTo(6, -6);
+      ctx.lineTo(7, 8);
+      ctx.stroke();
+
+      // Glowing amber-tinted glass cockpit canopy
+      const canopyGrad = ctx.createLinearGradient(4, -9, 20, 2);
+      canopyGrad.addColorStop(0, '#fef08a');
+      canopyGrad.addColorStop(0.45, '#f59e0b');
+      canopyGrad.addColorStop(1, '#7c2d12');
+      ctx.fillStyle = canopyGrad;
+      ctx.beginPath();
+      ctx.moveTo(2, -7);
+      ctx.quadraticCurveTo(14, -7, 23, 0);
+      ctx.lineTo(8, 2);
+      ctx.closePath();
+      ctx.fill();
+
+      // Tiny playful pilot helmet silhouette & amber goggles inside cockpit
+      ctx.fillStyle = '#291c12';
+      ctx.beginPath();
+      ctx.arc(10, -3.5, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(11.5, -4.6, 2.6, 1.8);
+
+      // Front pair of articulating dragonfly wings (veined)
+      ctx.save();
+      ctx.translate(2, -5);
+      ctx.rotate(-0.45 + w1 * 0.8 + diveFold * 0.5);
+      ctx.fillStyle = 'rgba(255, 240, 205, 0.46)';
+      ctx.strokeStyle = 'rgba(253, 230, 138, 0.92)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.ellipse(-18, -5, 29, 6.2, -0.1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(253, 230, 138, 0.5)';
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.moveTo(2, -2);
+      ctx.lineTo(-44, -8);
+      ctx.moveTo(-12, -1);
+      ctx.lineTo(-16, -9);
+      ctx.moveTo(-26, -3);
+      ctx.lineTo(-29, -9);
+      ctx.stroke();
+      ctx.restore();
+
+      // Holtzman Shield bubble if active
+      if (game.shieldCharges > 0 && game.state !== 'crashed') {
+        ctx.save();
+        ctx.strokeStyle = `rgba(56, 189, 248, ${0.7 + Math.sin(time * 8) * 0.25})`;
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.14)';
+        ctx.lineWidth = 2.5;
+        ctx.shadowColor = '#38bdf8';
+        ctx.shadowBlur = 16;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 38, 22, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Dramatic crash sparks when wrecked
+      if (game.state === 'crashed' && game.endReason !== 'quicksand') {
+        ctx.save();
+        ctx.strokeStyle = Math.sin(time * 40) > 0 ? '#fef08a' : '#ef4444';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(4, -8);
+        ctx.lineTo(14 + Math.random() * 8, -18 - Math.random() * 8);
+        ctx.moveTo(-6, 4);
+        ctx.lineTo(-18 - Math.random() * 8, -6 - Math.random() * 8);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      ctx.restore();
+    }
+
+    _drawAimGauge(ctx, game, time) {
+      const p = game.player;
+      const rad = (game.aimAngleDeg * Math.PI) / 180;
+      const radius = 120;
+
+      ctx.save();
+      ctx.translate(p.x, p.y);
+
+      // Sweeping angle arc
+      ctx.strokeStyle = 'rgba(246, 227, 197, 0.3)';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(0, 0, radius, -(CONFIG.MAX_ANGLE_DEG * Math.PI) / 180, -(CONFIG.MIN_ANGLE_DEG * Math.PI) / 180);
+      ctx.stroke();
+
+      // Aim vector line
+      const vx = Math.cos(-rad) * radius;
+      const vy = Math.sin(-rad) * radius;
+      ctx.strokeStyle = game.state === 'aim_angle' ? '#ffd37a' : '#34d399';
+      ctx.lineWidth = 4;
+      ctx.setLineDash([8, 6]);
+      ctx.beginPath();
+      ctx.moveTo(28 * Math.cos(-rad), 28 * Math.sin(-rad));
+      ctx.lineTo(vx, vy);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Aim arrowhead
+      ctx.fillStyle = game.state === 'aim_angle' ? '#ffd37a' : '#34d399';
+      ctx.beginPath();
+      ctx.arc(vx, vy, 7, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Angle label
+      ctx.font = '800 14px "Segoe UI", system-ui, sans-serif';
+      ctx.fillStyle = '#fef3c7';
+      ctx.strokeStyle = 'rgba(20,10,4,0.9)';
+      ctx.lineWidth = 4;
+      const degText = `${Math.round(game.aimAngleDeg)}°`;
+      ctx.strokeText(degText, vx + 14, vy - 10);
+      ctx.fillText(degText, vx + 14, vy - 10);
+
+      // Trajectory preview dots (using estimated speed)
+      const estPower = game.state === 'aim_power' ? game.aimPower : 0.72;
+      const estSpeed = game.getLaunchSpeed(estPower);
+      const pvX = Math.cos(-rad) * estSpeed;
+      const pvY = Math.sin(-rad) * estSpeed;
+      for (let i = 1; i <= 7; i++) {
+        const dt = i * 0.085;
+        const dx = pvX * dt;
+        const dy = pvY * dt + 0.5 * CONFIG.GRAVITY * dt * dt;
+        ctx.fillStyle = `rgba(255, 224, 150, ${0.82 - i * 0.1})`;
+        ctx.beginPath();
+        ctx.arc(dx, dy, 4.5 - i * 0.38, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Vertical Power Gauge when locking power
+      if (game.state === 'aim_power') {
+        const barX = -78;
+        const barY = -98;
+        const barW = 20;
+        const barH = 148;
+        const perfStart = game.getPerfectThreshold();
+
+        ctx.fillStyle = 'rgba(20, 12, 8, 0.85)';
+        ctx.strokeStyle = 'rgba(232, 168, 73, 0.75)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(barX, barY, barW, barH, 8);
+        ctx.fill();
+        ctx.stroke();
+
+        // Highlighted golden perfect zone at top
+        const perfH = barH * (1 - perfStart);
+        ctx.fillStyle = 'rgba(251, 191, 36, 0.45)';
+        ctx.fillRect(barX + 2, barY + 2, barW - 4, perfH);
+
+        // Live fill
+        const fillH = Math.max(0, Math.min(1, game.aimPower)) * (barH - 4);
+        const isPerf = game.aimPower >= perfStart;
+        const pGrad = ctx.createLinearGradient(0, barY + barH, 0, barY);
+        pGrad.addColorStop(0, '#dc2626');
+        pGrad.addColorStop(0.55, '#f59e0b');
+        pGrad.addColorStop(1, isPerf ? '#fef08a' : '#fbbf24');
+        ctx.fillStyle = pGrad;
+        ctx.beginPath();
+        ctx.roundRect(barX + 3, barY + barH - 2 - fillH, barW - 6, fillH, 5);
+        ctx.fill();
+
+        // PERF! label
+        ctx.font = '900 11px "Segoe UI", system-ui, sans-serif';
+        ctx.textAlign = 'right';
+        ctx.fillStyle = isPerf ? '#fef08a' : '#fde68a';
+        ctx.strokeText('PERF!', barX - 7, barY + 12);
+        ctx.fillText('PERF!', barX - 7, barY + 12);
+
+        const pct = `${Math.round(game.aimPower * 100)}%`;
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#fff';
+        ctx.strokeText(pct, barX + barW * 0.5, barY + barH + 16);
+        ctx.fillText(pct, barX + barW * 0.5, barY + barH + 16);
+      }
+
+      ctx.restore();
+    }
+
+    _drawStormWall(ctx, stormX, viewLeft, viewBottom, viewTop, time) {
+      if (stormX < viewLeft - 240) return;
+
+      ctx.save();
+      const leftEdge = Math.min(viewLeft - 200, stormX - 900);
+      const wallGrad = ctx.createLinearGradient(leftEdge, 0, stormX + 120, 0);
+      wallGrad.addColorStop(0, 'rgba(38, 12, 6, 0.98)');
+      wallGrad.addColorStop(0.65, 'rgba(138, 42, 16, 0.94)');
+      wallGrad.addColorStop(0.88, 'rgba(208, 92, 28, 0.72)');
+      wallGrad.addColorStop(1, 'rgba(244, 152, 64, 0)');
+      ctx.fillStyle = wallGrad;
+      ctx.fillRect(leftEdge, viewTop - 300, stormX + 120 - leftEdge, viewBottom - viewTop + 600);
+
+      // Billowing layered vortex puffs along storm front
+      const puffCount = 16;
+      const span = viewBottom - viewTop + 500;
+      for (let i = 0; i < puffCount; i++) {
+        const py = viewTop - 220 + (i / puffCount) * span;
+        const drift = Math.sin(time * 2.8 + i * 1.3) * 48;
+        const rad = 85 + (i % 4) * 32;
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(182, 72, 22, 0.58)' : 'rgba(232, 124, 46, 0.42)';
+        ctx.beginPath();
+        ctx.arc(stormX - 18 + drift, py, rad, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Crackling static desert lightning inside the storm wall
+      if (Math.sin(time * 7.3) > 0.62) {
+        ctx.strokeStyle = 'rgba(255, 240, 175, 0.85)';
+        ctx.lineWidth = 3;
+        ctx.shadowColor = '#fbbf24';
+        ctx.shadowBlur = 16;
+        ctx.beginPath();
+        let lx = stormX - 45 + Math.sin(time * 31) * 35;
+        let ly = viewTop - 100;
+        ctx.moveTo(lx, ly);
+        for (let s = 0; s < 8; s++) {
+          lx += (Math.random() - 0.5) * 48;
+          ly += 95;
+          ctx.lineTo(lx, ly);
+        }
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
+  window.TG.Renderer = Renderer;
+})();
