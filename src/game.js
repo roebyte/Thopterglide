@@ -23,8 +23,32 @@
       this.time = 0;
       this.hitStop = 0;
       this.shake = 0;
+      const vv = typeof window !== 'undefined' ? window.visualViewport : null;
+      this.viewWidth = Math.max(1, Math.round(vv ? vv.width : (typeof window !== 'undefined' ? window.innerWidth : 1280)));
+      this.viewHeight = Math.max(1, Math.round(vv ? vv.height : (typeof window !== 'undefined' ? window.innerHeight : 720)));
       this.camera = { x: 220, y: -120, zoom: 0.92 };
       this.resetRun(false);
+    }
+
+    setViewport(width, height) {
+      this.viewWidth = Math.max(1, Math.round(width || 1280));
+      this.viewHeight = Math.max(1, Math.round(height || 720));
+      if (this.state === 'aim_angle' || this.state === 'aim_power') {
+        const t = this._getCameraTargets();
+        this.camera.x = t.x;
+        this.camera.y = t.y;
+        this.camera.zoom = t.zoom;
+      }
+    }
+
+    _vibrate(pattern) {
+      if (!this.save.muted && typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        try {
+          navigator.vibrate(pattern);
+        } catch {
+          // Ignore unsupported / blocked vibration
+        }
+      }
     }
 
     getUpgradeLevel(id) {
@@ -114,9 +138,10 @@
       this.flapChargeProgress = 0;
       this.shieldCharges = this.getUpgradeLevel('shield');
 
-      this.camera.x = CONFIG.LAUNCH_X + 220;
-      this.camera.y = startY - 40;
-      this.camera.zoom = 0.92;
+      const camTarget = this._getCameraTargets();
+      this.camera.x = camTarget.x;
+      this.camera.y = camTarget.y;
+      this.camera.zoom = camTarget.zoom;
 
       this.onUIUpdate('reset');
     }
@@ -178,6 +203,7 @@
         this.aimPower = 0.2;
         this.powerDir = 1;
         Audio.playLock();
+        this._vibrate(10);
         this.onUIUpdate('state');
         return;
       }
@@ -197,6 +223,7 @@
         this.quicksandTimer = 0;
         this.player.flapAnim = 0.45;
         Audio.playWingFlap();
+        this._vibrate(14);
         this.particles.spawnRing(this.player.x, this.player.y + 8, 10, 56, '#fde68a', 0.3, 3);
         this.particles.burstSparks(this.player.x, this.player.y + 10, '#fde68a', 10);
         this.particles.spawnCallout(this.player.x, this.player.y - 34, 'NOT-FLÜGELSCHLAG!', '#fde68a', 0.92);
@@ -232,6 +259,7 @@
       this.elapsed = 0;
 
       Audio.playLaunch(isPerfect);
+      this._vibrate(isPerfect ? [18, 20, 28] : 20);
       this.particles.burstSand(this.player.x - 10, this.player.y + 12, 24, -1, 290);
       if (isPerfect) {
         this.hitStop = 0.055;
@@ -264,6 +292,7 @@
       this.comboTimer = 0;
       this.shake = reason === 'quicksand' ? 9 : 18;
       this.hitStop = reason === 'quicksand' ? 0 : 0.06;
+      this._vibrate([25, 20, 40]);
       if (reason === 'quicksand') {
         Audio.playBounce(0.7);
         this.particles.burstSand(this.player.x, this.player.y + 10, 22, 0, 140);
@@ -996,6 +1025,7 @@
               this.particles.spawnCallout(p.x, p.y - 54, txt, '#fef08a', 1.2, 1.4);
             }
             Audio.playWormRoar();
+            this._vibrate(30);
             this.particles.burstSand(e.x + e.length * 0.35, e.groundY, 24, 1, 260);
             return;
           }
@@ -1109,31 +1139,67 @@
       this.onUIUpdate('summary');
     }
 
-    _updateCamera(dt) {
+    _getCameraTargets() {
       const p = this.player;
       const gy = this.terrain.getY(p.x);
       const altitude = Math.max(0, gy - p.y);
       const ridingColossal = this.state === 'worm_ride' && this.activeWorm && this.activeWorm.sizeTier === 'colossal';
       const ridingGiant = this.state === 'worm_ride' && this.activeWorm && this.activeWorm.sizeTier === 'giant';
+      const isAiming = this.state === 'aim_angle' || this.state === 'aim_power';
 
-      const leadX = this.state === 'aim_angle' || this.state === 'aim_power' ? 140 : clamp(p.vx * 0.28 + 165, 130, 340);
-      const targetX = p.x + leadX;
-      const targetY =
-        this.state === 'aim_angle' || this.state === 'aim_power'
-          ? gy - 165
-          : Math.min(gy - 110, p.y - 25 + Math.min(90, altitude * 0.18));
-      const targetZoom = ridingColossal
+      const vw = this.viewWidth || 1280;
+      const vh = this.viewHeight || 720;
+      const isPortrait = vh > vw;
+
+      const baseTargetZoom = ridingColossal
         ? 0.38
         : ridingGiant
           ? 0.62
-          : this.state === 'aim_angle' || this.state === 'aim_power'
+          : isAiming
             ? 0.88
             : clamp(1.0 - altitude * 0.00072 - Math.max(0, Math.hypot(p.vx, p.vy) - 520) * 0.00018, 0.56, 0.98);
 
+      const viewportScale = isPortrait
+        ? clamp(vw / 820, 0.44, 0.88)
+        : Math.min(clamp(vh / 580, 0.56, 1.0), clamp(vw / 1060, 0.56, 1.0));
+
+      const targetZoom = Math.max(0.26, baseTargetZoom * viewportScale);
+      const halfWorldW = (vw * 0.5) / targetZoom;
+
+      let leadX;
+      let targetY;
+      if (isAiming) {
+        const maxAimLead = Math.max(20, halfWorldW - 155);
+        if (!isPortrait && vh <= 520) {
+          leadX = clamp(195, 20, maxAimLead);
+          targetY = gy - 105;
+        } else if (isPortrait) {
+          leadX = clamp(120, 20, maxAimLead);
+          targetY = gy - 140;
+        } else {
+          leadX = clamp(140, 20, maxAimLead);
+          targetY = gy - 165;
+        }
+      } else {
+        const rawLeadX = clamp(p.vx * 0.28 + 165, 130, 340);
+        leadX = Math.min(rawLeadX, halfWorldW * (isPortrait ? 0.52 : 0.48));
+        targetY = Math.min(gy - 110, p.y - 25 + Math.min(90, altitude * 0.18));
+      }
+
+      return {
+        x: p.x + leadX,
+        y: targetY,
+        zoom: targetZoom,
+        ridingBig: ridingColossal || ridingGiant
+      };
+    }
+
+    _updateCamera(dt) {
+      const target = this._getCameraTargets();
       const k = Math.min(1, dt * 6.5);
-      this.camera.x += (targetX - this.camera.x) * k;
-      this.camera.y += (targetY - this.camera.y) * k;
-      this.camera.zoom += (targetZoom - this.camera.zoom) * Math.min(1, dt * (ridingColossal || ridingGiant ? 2.4 : 4.2));
+      this.camera.x += (target.x - this.camera.x) * k;
+      this.camera.y += (target.y - this.camera.y) * k;
+      this.camera.zoom += (target.zoom - this.camera.zoom) * Math.min(1, dt * (target.ridingBig ? 2.4 : 4.2));
     }
   }
 

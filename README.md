@@ -27,6 +27,7 @@ Dein Hauptmotor ist ausgefallen — mit einem letzten Not-Impuls schleuderst du 
 | `U` | Werkstatt öffnen (am Start) |
 | `K` | Arrakis-Kodex öffnen |
 | `ESC` | Von Schubkraft zurück zur Winkeleinstellung / Modal schließen |
+| `Touch` (Querformat & Hochkant) | **Start:** Tippen für Winkel/Schub, `↩ Winkel` zum Zurückgehen · **Im Flug:** `STURZFLUG`-Button / linke Hälfte halten, `FLÜGEL`-Button / rechte Hälfte tippen |
 
 ## Lokal starten
 - **Einfachste Variante:** `index.html` direkt im Browser öffnen.

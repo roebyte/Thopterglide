@@ -9,6 +9,7 @@
       this.width = window.innerWidth;
       this.height = window.innerHeight;
       this.dpr = 1;
+      this.hudClearY = 62;
       this.stars = [];
       for (let i = 0; i < 95; i++) {
         this.stars.push({
@@ -22,13 +23,17 @@
     }
 
     resize() {
+      const vv = window.visualViewport;
+      const width = Math.max(1, Math.round(vv ? vv.width : window.innerWidth));
+      const height = Math.max(1, Math.round(vv ? vv.height : window.innerHeight));
       this.dpr = Math.min(window.devicePixelRatio || 1, 2);
-      this.width = window.innerWidth;
-      this.height = window.innerHeight;
+      this.width = width;
+      this.height = height;
       this.canvas.width = Math.round(this.width * this.dpr);
       this.canvas.height = Math.round(this.height * this.dpr);
       this.canvas.style.width = this.width + 'px';
       this.canvas.style.height = this.height + 'px';
+      return { width: this.width, height: this.height };
     }
 
     render(game, time) {
@@ -116,21 +121,22 @@
       // 14. Off-screen high-altitude indicator
       const screenPlayerY = (game.player.y - cam.y) * zoom + h * 0.5;
       if (screenPlayerY < 26 && game.state !== 'summary') {
-        const screenPlayerX = Math.max(80, Math.min(w - 80, (game.player.x - cam.x) * zoom + w * 0.5));
+        const badgeY = Math.max(54, Math.min(h * 0.35, this.hudClearY));
+        const screenPlayerX = Math.max(54, Math.min(w - 54, (game.player.x - cam.x) * zoom + w * 0.5));
         const altMeters = Math.max(0, Math.round((game.terrain.getY(game.player.x) - game.player.y) / CONFIG.PIXELS_PER_METER));
         ctx.save();
         ctx.fillStyle = 'rgba(22, 13, 8, 0.85)';
         ctx.strokeStyle = '#ffd37a';
         ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.roundRect(screenPlayerX - 42, 62, 84, 28, 14);
+        ctx.roundRect(screenPlayerX - 42, badgeY, 84, 28, 14);
         ctx.fill();
         ctx.stroke();
         ctx.fillStyle = '#ffd37a';
         ctx.font = '800 13px "Segoe UI", system-ui, sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(`▲ ${altMeters} m`, screenPlayerX, 76);
+        ctx.fillText(`▲ ${altMeters} m`, screenPlayerX, badgeY + 14);
         ctx.restore();
       }
 
