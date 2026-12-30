@@ -2,7 +2,11 @@
 <html lang="de">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#120c08" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>THOPTER GLIDE — Flucht über Arrakis</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
@@ -63,6 +67,7 @@
           <span id="hud-shields" class="hud-pips"></span>
         </div>
         <button id="btn-mute" class="icon-btn" title="Ton an/aus (M)" aria-label="Ton umschalten">🔊</button>
+        <button id="btn-fullscreen" class="icon-btn hidden" title="Vollbild umschalten" aria-label="Vollbild">⛶</button>
         <button id="btn-restart-hud" class="icon-btn" title="Schnell-Neustart (R)" aria-label="Neustart">↻</button>
       </div>
     </header>
@@ -82,13 +87,28 @@
       <span id="buff-dive" class="buff-chip buff-dive hidden">⬇ STURZFLUG</span>
     </div>
 
+    <!-- Mobile Touch Controls (shown only on touch devices during flight) -->
+    <div id="touch-controls" class="touch-controls hidden" aria-label="Touch-Steuerung">
+      <button id="btn-touch-dive" class="touch-btn touch-btn-dive" type="button" aria-label="Sturzflug halten">
+        <span class="touch-btn-icon">⬇</span>
+        <span class="touch-btn-label">STURZFLUG</span>
+        <span class="touch-btn-sub">HALTEN</span>
+      </button>
+      <button id="btn-touch-flap" class="touch-btn touch-btn-flap" type="button" aria-label="Not-Flügelschlag">
+        <span class="touch-btn-icon">🪽</span>
+        <span class="touch-btn-label">FLÜGEL</span>
+        <span id="touch-flap-meta" class="touch-btn-sub">1</span>
+      </button>
+    </div>
+
     <!-- Compact Start / Launch Overlay -->
     <section id="launch-overlay" class="launch-overlay">
       <div class="title-card">
         <div class="title-eyebrow">ARRAKIS • NOTSTART</div>
         <h1 class="game-title">THOPTER <span>GLIDE</span></h1>
         <p class="title-sub">Der Motor ist hinüber! Rutsche auf dem Bauch über Dünen &amp; Gewürzfelder, reite Sandwürmer und lass den Sturm gemütlich hinter dir.</p>
-        <div class="controls-hint">LMB / <kbd>Leertaste</kbd>: Abschuss &amp; Flügel · RMB / <kbd>↓</kbd> / <kbd>S</kbd>: Sturzflug (Nase neigen)</div>
+        <div id="controls-hint" class="controls-hint">LMB / <kbd>Leertaste</kbd>: Abschuss &amp; Flügel · RMB / <kbd>↓</kbd> / <kbd>S</kbd>: Sturzflug (Nase neigen)</div>
+        <div id="portrait-tip" class="portrait-tip">📱 Tipp: Querformat bietet maximale Weitsicht – hochkant klappt aber auch!</div>
         <div class="title-actions">
           <button id="btn-open-workshop" class="btn btn-secondary">
             <span>⚙ Werkstatt</span>
@@ -107,6 +127,7 @@
           <strong id="aim-title">WINKEL EINSTELLEN</strong>
           <span id="aim-desc">Klick oder <kbd>LEERTASTE</kbd>, um den Abschusswinkel zu fixieren</span>
         </div>
+        <button id="btn-aim-back" class="aim-back-btn hidden" type="button" aria-label="Zurück zur Winkeleinstellung">↩ Winkel</button>
       </div>
     </section>
 
@@ -121,38 +142,40 @@
           <div id="summary-record-badge" class="record-badge hidden">★ NEUE BESTMARKE!</div>
         </div>
 
-        <div class="summary-stats">
-          <div class="stat-box stat-primary">
-            <span class="stat-label">Distanz</span>
-            <span id="sum-dist" class="stat-value">0 m</span>
+        <div class="modal-body">
+          <div class="summary-stats">
+            <div class="stat-box stat-primary">
+              <span class="stat-label">Distanz</span>
+              <span id="sum-dist" class="stat-value">0 m</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Bestmarke</span>
+              <span id="sum-best" class="stat-value">0 m</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Max. Tempo</span>
+              <span id="sum-speed" class="stat-value">0 km/h</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Beste Kombo</span>
+              <span id="sum-combo" class="stat-value">x1</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Interaktionen</span>
+              <span id="sum-hits" class="stat-value">0</span>
+            </div>
+            <div class="stat-box stat-spice">
+              <span class="stat-label">Spice gesammelt</span>
+              <span id="sum-spice-run" class="stat-value">+0 ✦</span>
+            </div>
           </div>
-          <div class="stat-box">
-            <span class="stat-label">Bestmarke</span>
-            <span id="sum-best" class="stat-value">0 m</span>
-          </div>
-          <div class="stat-box">
-            <span class="stat-label">Max. Tempo</span>
-            <span id="sum-speed" class="stat-value">0 km/h</span>
-          </div>
-          <div class="stat-box">
-            <span class="stat-label">Beste Kombo</span>
-            <span id="sum-combo" class="stat-value">x1</span>
-          </div>
-          <div class="stat-box">
-            <span class="stat-label">Interaktionen</span>
-            <span id="sum-hits" class="stat-value">0</span>
-          </div>
-          <div class="stat-box stat-spice">
-            <span class="stat-label">Spice gesammelt</span>
-            <span id="sum-spice-run" class="stat-value">+0 ✦</span>
-          </div>
-        </div>
 
-        <div class="summary-shop-header">
-          <h3>⚙ Werkstatt — Verbessere deinen Thopter</h3>
-          <span class="wallet-pill">Vorrat: <strong id="sum-wallet">✦ 0</strong></span>
+          <div class="summary-shop-header">
+            <h3>⚙ Werkstatt — Verbessere deinen Thopter</h3>
+            <span class="wallet-pill">Vorrat: <strong id="sum-wallet">✦ 0</strong></span>
+          </div>
+          <div id="summary-upgrades" class="upgrades-grid"></div>
         </div>
-        <div id="summary-upgrades" class="upgrades-grid"></div>
 
         <div class="modal-footer">
           <button id="btn-summary-codex" class="btn btn-secondary">✦ Arrakis-Kodex</button>
@@ -174,8 +197,10 @@
           </div>
           <div class="wallet-pill">Spice: <strong id="workshop-wallet">✦ 0</strong></div>
         </div>
-        <p class="modal-lead">Investiere gesammeltes Melange in Triebwerk, Libellen-Flügel, Gleit-Rumpf und Schutzsysteme.</p>
-        <div id="workshop-upgrades" class="upgrades-grid"></div>
+        <div class="modal-body">
+          <p class="modal-lead">Investiere gesammeltes Melange in Triebwerk, Libellen-Flügel, Gleit-Rumpf und Schutzsysteme.</p>
+          <div id="workshop-upgrades" class="upgrades-grid"></div>
+        </div>
         <div class="modal-footer modal-footer-split">
           <button id="btn-reset-save" class="btn btn-ghost">↺ Spielstand zurücksetzen</button>
           <button id="btn-close-workshop" class="btn btn-primary">ZURÜCK ZUM START</button>
@@ -193,8 +218,10 @@
           </div>
           <div class="wallet-pill">Entdeckt: <strong id="codex-progress">0 / 14</strong></div>
         </div>
-        <p class="modal-lead">Jede Begegnung in der Wüste wird automatisch gespeichert. Kannst du alle Phänomene entdecken?</p>
-        <div id="codex-grid" class="codex-grid"></div>
+        <div class="modal-body">
+          <p class="modal-lead">Jede Begegnung in der Wüste wird automatisch gespeichert. Kannst du alle Phänomene entdecken?</p>
+          <div id="codex-grid" class="codex-grid"></div>
+        </div>
         <div class="modal-footer">
           <button id="btn-close-codex" class="btn btn-primary">SCHLIESSEN</button>
         </div>

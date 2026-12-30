@@ -1,8 +1,9 @@
 (function () {
-  const { CONFIG, UPGRADES, CODEX, getUpgradeCost, Game, Renderer } = window.TG;
+  const { CONFIG, UPGRADES, CODEX, getUpgradeCost, Game, Renderer, Audio } = window.TG;
 
   const canvas = document.getElementById('game-canvas');
   const renderer = new Renderer(canvas);
+  const elHud = document.getElementById('hud');
 
   // HUD elements
   const elDist = document.getElementById('hud-dist');
@@ -28,12 +29,22 @@
   const elBuffSpecial = document.getElementById('buff-special');
   const elBuffDive = document.getElementById('buff-dive');
 
+  // Touch controls
+  const elTouchControls = document.getElementById('touch-controls');
+  const elBtnTouchDive = document.getElementById('btn-touch-dive');
+  const elBtnTouchFlap = document.getElementById('btn-touch-flap');
+  const elTouchFlapMeta = document.getElementById('touch-flap-meta');
+
   // Overlay & buttons
   const elLaunchOverlay = document.getElementById('launch-overlay');
+  const elControlsHint = document.getElementById('controls-hint');
+  const elAimPrompt = document.getElementById('aim-prompt');
   const elAimStepBadge = document.getElementById('aim-step-badge');
   const elAimTitle = document.getElementById('aim-title');
   const elAimDesc = document.getElementById('aim-desc');
+  const elBtnAimBack = document.getElementById('btn-aim-back');
   const elBtnMute = document.getElementById('btn-mute');
+  const elBtnFullscreen = document.getElementById('btn-fullscreen');
   const elBtnRestartHud = document.getElementById('btn-restart-hud');
   const elBtnOpenWorkshop = document.getElementById('btn-open-workshop');
   const elBadgeUpgradeAvail = document.getElementById('badge-upgrade-avail');
@@ -152,7 +163,43 @@
     });
   }
 
+  let isTouch =
+    (typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches) ||
+    'ontouchstart' in window ||
+    (navigator.maxTouchPoints || 0) > 0;
+
+  function applyTouchMode() {
+    document.body.classList.toggle('is-touch', isTouch);
+    if (elControlsHint) {
+      elControlsHint.innerHTML = isTouch
+        ? 'Tippen: Abschuss · Im Flug: <strong>Links halten</strong> = Sturzflug, <strong>Rechts tippen</strong> = Flügel'
+        : 'LMB / <kbd>Leertaste</kbd>: Abschuss &amp; Flügel · RMB / <kbd>↓</kbd> / <kbd>S</kbd>: Sturzflug (Nase neigen)';
+    }
+  }
+  applyTouchMode();
+
+  function enableTouchMode() {
+    if (!isTouch) {
+      isTouch = true;
+      applyTouchMode();
+    }
+  }
+
   let game = null;
+  const activeDivePointers = new Set();
+  let diveKeyHeld = false;
+
+  function syncDivingState() {
+    const diving = activeDivePointers.size > 0 || diveKeyHeld;
+    if (game) game.setDiving(diving);
+    if (elBtnTouchDive) elBtnTouchDive.classList.toggle('is-active', diving);
+  }
+
+  function clearAllDives() {
+    activeDivePointers.clear();
+    diveKeyHeld = false;
+    syncDivingState();
+  }
 
   function updateUI(reason) {
     if (!game) return;
@@ -240,16 +287,31 @@
     elBuffSpecial.classList.toggle('hidden', !game.inSpecialZone || isAiming || game.state === 'summary');
     elBuffDive.classList.toggle('hidden', !(game.isDiving && game.state === 'flying'));
 
+    // Touch controls visibility & state
+    const showTouch = isTouch && !anyModalOpen() && (game.state === 'flying' || game.state === 'launching');
+    elTouchControls.classList.toggle('hidden', !showTouch);
+    elBtnTouchDive.classList.toggle('is-active', game.isDiving);
+    elBtnTouchFlap.classList.toggle('is-depleted', game.flapsRemaining <= 0);
+    elTouchFlapMeta.textContent = `${game.flapsRemaining}/${game.maxFlaps}`;
+
     // Launch overlay & aiming step text
     elLaunchOverlay.classList.toggle('hidden', !isAiming);
     if (game.state === 'aim_angle') {
       elAimStepBadge.textContent = '1 / 2';
       elAimTitle.textContent = 'WINKEL EINSTELLEN';
-      elAimDesc.innerHTML = 'Klick oder <kbd>LEERTASTE</kbd>, um den Abschusswinkel zu fixieren';
+      elAimDesc.innerHTML = isTouch
+        ? 'Tippen, um den Abschusswinkel zu fixieren'
+        : 'Klick oder <kbd>LEERTASTE</kbd>, um den Abschusswinkel zu fixieren';
+      elBtnAimBack.classList.add('hidden');
     } else if (game.state === 'aim_power') {
       elAimStepBadge.textContent = '2 / 2';
       elAimTitle.textContent = 'SCHUBKRAFT WÄHLEN';
-      elAimDesc.innerHTML = 'Treffe die goldene <strong>PERF!</strong>-Zone • <kbd>ESC</kbd> zurück';
+      elAimDesc.innerHTML = isTouch
+        ? 'Tippen in der goldenen <strong>PERF!</strong>-Zone!'
+        : 'Treffe die goldene <strong>PERF!</strong>-Zone • <kbd>ESC</kbd> zurück';
+      elBtnAimBack.classList.remove('hidden');
+    } else {
+      elBtnAimBack.classList.add('hidden');
     }
 
     // Upgrade indicator badge & codex counter
@@ -274,6 +336,7 @@
       elSumSpiceRun.textContent = `+${game.spiceThisRun} ✦`;
       renderUpgradeCards(elSumUpgrades, game);
       elSummaryModal.classList.remove('hidden');
+      elTouchControls.classList.add('hidden');
     } else if (reason === 'reset') {
       elSummaryModal.classList.add('hidden');
       renderUpgradeCards(elWorkshopUpgrades, game);
@@ -281,15 +344,90 @@
     }
   }
 
-  // Event wiring
-  window.addEventListener('resize', () => renderer.resize());
+  // Viewport & orientation sync
+  function handleResize() {
+    const size = renderer.resize();
+    if (game) {
+      game.setViewport(size.width, size.height);
+    }
+    if (elHud) {
+      const rect = elHud.getBoundingClientRect();
+      renderer.hudClearY = Math.round(rect.bottom + 8);
+    }
+  }
 
+  window.addEventListener('resize', handleResize);
+  window.addEventListener('orientationchange', () => {
+    handleResize();
+    setTimeout(handleResize, 120);
+    setTimeout(handleResize, 300);
+  });
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', handleResize);
+  }
+
+  // Fullscreen toggle (shown only if supported)
+  const fsSupported = Boolean(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+  if (fsSupported && elBtnFullscreen) {
+    elBtnFullscreen.classList.remove('hidden');
+    const updateFsIcon = () => {
+      const inFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+      elBtnFullscreen.textContent = inFs ? '✕' : '⛶';
+      elBtnFullscreen.setAttribute('aria-label', inFs ? 'Vollbild beenden' : 'Vollbild');
+    };
+    elBtnFullscreen.addEventListener('click', () => {
+      const inFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+      if (inFs) {
+        const exit = document.exitFullscreen || document.webkitExitFullscreen;
+        if (exit) Promise.resolve(exit.call(document)).catch(() => {});
+      } else {
+        const root = document.documentElement;
+        const req = root.requestFullscreen || root.webkitRequestFullscreen;
+        if (req) {
+          Promise.resolve(req.call(root))
+            .then(() => {
+              if (isTouch && screen.orientation && typeof screen.orientation.lock === 'function') {
+                screen.orientation.lock('landscape').catch(() => {});
+              }
+            })
+            .catch(() => {});
+        }
+      }
+    });
+    document.addEventListener('fullscreenchange', () => {
+      updateFsIcon();
+      handleResize();
+    });
+    document.addEventListener('webkitfullscreenchange', () => {
+      updateFsIcon();
+      handleResize();
+    });
+  }
+
+  // Event wiring
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
   canvas.addEventListener('pointerdown', (e) => {
     if (anyModalOpen()) return;
+    if (e.pointerType === 'touch') {
+      enableTouchMode();
+      e.preventDefault();
+      Audio.unlock();
+      if (game.state === 'aim_angle' || game.state === 'aim_power') {
+        game.handleAction();
+      } else if (game.state === 'flying' || game.state === 'launching') {
+        if (e.clientX < window.innerWidth * 0.5) {
+          activeDivePointers.add(e.pointerId);
+          syncDivingState();
+        } else {
+          game.handleAction();
+        }
+      }
+      return;
+    }
     if (e.button === 2) {
-      game.setDiving(true);
+      activeDivePointers.add(e.pointerId);
+      syncDivingState();
       return;
     }
     if (e.button === 0) {
@@ -298,11 +436,66 @@
   });
 
   window.addEventListener('pointerup', (e) => {
-    if (e.button === 2) game.setDiving(false);
+    if (activeDivePointers.delete(e.pointerId)) {
+      syncDivingState();
+    } else if (e.button === 2) {
+      syncDivingState();
+    }
   });
 
-  window.addEventListener('pointercancel', () => game.setDiving(false));
-  window.addEventListener('blur', () => game.setDiving(false));
+  window.addEventListener('pointercancel', (e) => {
+    if (activeDivePointers.delete(e.pointerId)) {
+      syncDivingState();
+    }
+  });
+
+  window.addEventListener('blur', clearAllDives);
+
+  // Touch buttons
+  elBtnTouchDive.addEventListener('pointerdown', (e) => {
+    enableTouchMode();
+    e.preventDefault();
+    e.stopPropagation();
+    Audio.unlock();
+    activeDivePointers.add(e.pointerId);
+    if (elBtnTouchDive.setPointerCapture) {
+      try { elBtnTouchDive.setPointerCapture(e.pointerId); } catch {}
+    }
+    syncDivingState();
+  });
+
+  const endTouchDive = (e) => {
+    if (activeDivePointers.delete(e.pointerId)) {
+      syncDivingState();
+    }
+  };
+  elBtnTouchDive.addEventListener('pointerup', endTouchDive);
+  elBtnTouchDive.addEventListener('pointercancel', endTouchDive);
+  elBtnTouchDive.addEventListener('lostpointercapture', endTouchDive);
+
+  elBtnTouchFlap.addEventListener('pointerdown', (e) => {
+    enableTouchMode();
+    e.preventDefault();
+    e.stopPropagation();
+    Audio.unlock();
+    game.handleAction();
+  });
+
+  // Aim prompt tap & back button
+  elBtnAimBack.addEventListener('pointerdown', (e) => {
+    e.stopPropagation();
+  });
+  elBtnAimBack.addEventListener('click', (e) => {
+    e.stopPropagation();
+    game.handleCancel();
+  });
+  elAimPrompt.addEventListener('pointerdown', (e) => {
+    if (e.target === elBtnAimBack || elBtnAimBack.contains(e.target)) return;
+    if (e.pointerType === 'touch') enableTouchMode();
+    e.preventDefault();
+    Audio.unlock();
+    game.handleAction();
+  });
 
   const isDiveKey = (code) =>
     code === 'ArrowDown' || code === 'KeyS' || code === 'ShiftLeft' || code === 'ShiftRight';
@@ -311,7 +504,8 @@
     if (isDiveKey(e.code)) {
       if (!anyModalOpen()) {
         e.preventDefault();
-        game.setDiving(true);
+        diveKeyHeld = true;
+        syncDivingState();
       }
       return;
     }
@@ -328,42 +522,61 @@
     } else if (e.code === 'Escape') {
       if (!elCodexModal.classList.contains('hidden')) {
         elCodexModal.classList.add('hidden');
+        updateUI('modal');
       } else if (!elWorkshopModal.classList.contains('hidden')) {
         elWorkshopModal.classList.add('hidden');
+        updateUI('modal');
       } else {
         game.handleCancel();
       }
     } else if (e.code === 'KeyR') {
       elWorkshopModal.classList.add('hidden');
       elCodexModal.classList.add('hidden');
+      clearAllDives();
       game.resetRun(true);
     } else if (e.code === 'KeyM') {
       game.toggleMute();
     } else if (e.code === 'KeyU' && (game.state === 'aim_angle' || game.state === 'aim_power')) {
       renderUpgradeCards(elWorkshopUpgrades, game);
       elWorkshopModal.classList.remove('hidden');
+      updateUI('modal');
     } else if (e.code === 'KeyK') {
       renderCodex(game);
       elCodexModal.classList.remove('hidden');
+      updateUI('modal');
     }
   });
 
   window.addEventListener('keyup', (e) => {
-    if (isDiveKey(e.code)) game.setDiving(false);
+    if (isDiveKey(e.code)) {
+      diveKeyHeld = false;
+      syncDivingState();
+    }
   });
 
   elBtnMute.addEventListener('click', () => game.toggleMute());
   elBtnRestartHud.addEventListener('click', () => {
     elWorkshopModal.classList.add('hidden');
     elCodexModal.classList.add('hidden');
+    clearAllDives();
     game.resetRun(true);
   });
 
   elBtnOpenWorkshop.addEventListener('click', () => {
     renderUpgradeCards(elWorkshopUpgrades, game);
     elWorkshopModal.classList.remove('hidden');
+    updateUI('modal');
   });
-  elBtnCloseWorkshop.addEventListener('click', () => elWorkshopModal.classList.add('hidden'));
+  elBtnCloseWorkshop.addEventListener('click', () => {
+    elWorkshopModal.classList.add('hidden');
+    updateUI('modal');
+  });
+  elWorkshopModal.addEventListener('click', (e) => {
+    if (e.target === elWorkshopModal) {
+      elWorkshopModal.classList.add('hidden');
+      updateUI('modal');
+    }
+  });
   elBtnResetSave.addEventListener('click', () => {
     if (window.confirm('Wirklich deinen gesamten Spielstand (Spice, Upgrades, Bestmarke & Kodex) zurücksetzen?')) {
       game.resetSave();
@@ -377,15 +590,27 @@
   elBtnOpenCodex.addEventListener('click', () => {
     renderCodex(game);
     elCodexModal.classList.remove('hidden');
+    updateUI('modal');
   });
   elBtnSummaryCodex.addEventListener('click', () => {
     renderCodex(game);
     elCodexModal.classList.remove('hidden');
+    updateUI('modal');
   });
-  elBtnCloseCodex.addEventListener('click', () => elCodexModal.classList.add('hidden'));
+  elBtnCloseCodex.addEventListener('click', () => {
+    elCodexModal.classList.add('hidden');
+    updateUI('modal');
+  });
+  elCodexModal.addEventListener('click', (e) => {
+    if (e.target === elCodexModal) {
+      elCodexModal.classList.add('hidden');
+      updateUI('modal');
+    }
+  });
 
   elBtnPlayAgain.addEventListener('click', () => {
     elSummaryModal.classList.add('hidden');
+    clearAllDives();
     game.resetRun(true);
   });
 
@@ -399,7 +624,18 @@
     requestAnimationFrame(loop);
   }
 
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      clearAllDives();
+      Audio.suspend();
+    } else {
+      lastTime = performance.now();
+      Audio.resume();
+    }
+  });
+
   game = new Game(updateUI);
+  handleResize();
   updateUI('reset');
   requestAnimationFrame(loop);
 })();

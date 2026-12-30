@@ -27,6 +27,18 @@
       }
     }
 
+    suspend() {
+      if (this.ctx && this.ctx.state === 'running') {
+        this.ctx.suspend().catch(() => {});
+      }
+    }
+
+    resume() {
+      if (this.ctx && this.ctx.state === 'suspended' && !this.muted) {
+        this.ctx.resume().catch(() => {});
+      }
+    }
+
     unlock() {
       if (this.initialized) {
         if (this.ctx && this.ctx.state === 'suspended') {
