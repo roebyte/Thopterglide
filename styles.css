@@ -445,7 +445,7 @@ html, body {
   position: fixed;
   left: calc(16px + var(--sal));
   right: calc(16px + var(--sar));
-  bottom: calc(16px + var(--sab));
+  bottom: calc(14px + var(--sab));
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
@@ -456,13 +456,14 @@ html, body {
 .touch-btn {
   pointer-events: auto;
   touch-action: none;
-  width: 84px;
-  height: 84px;
-  border-radius: 22px;
-  border: 1.5px solid rgba(232, 168, 73, 0.48);
-  background: rgba(24, 15, 10, 0.56);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  min-width: 126px;
+  height: 78px;
+  padding: 8px 15px;
+  border-radius: 20px;
+  border: 1.5px solid rgba(232, 168, 73, 0.52);
+  background: rgba(24, 15, 10, 0.62);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   color: var(--cream);
   display: flex;
   flex-direction: column;
@@ -470,41 +471,48 @@ html, body {
   justify-content: center;
   gap: 2px;
   cursor: pointer;
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.36);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.42);
   transition: transform 0.1s ease, background 0.14s ease, border-color 0.14s ease, opacity 0.16s ease, box-shadow 0.14s ease;
 }
 
 .touch-btn-icon {
-  font-size: 22px;
+  font-size: 21px;
   line-height: 1;
+  transition: transform 0.12s ease;
 }
 
 .touch-btn-label {
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 900;
   letter-spacing: 0.08em;
   color: var(--gold-bright);
-  line-height: 1.1;
+  line-height: 1.15;
+  white-space: nowrap;
 }
 
 .touch-btn-sub {
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.07em;
   color: var(--muted);
   line-height: 1.1;
+  white-space: nowrap;
 }
 
 .touch-btn-flap {
-  border-color: rgba(255, 211, 122, 0.58);
+  border-color: rgba(255, 211, 122, 0.64);
 }
 
 .touch-btn:active,
 .touch-btn.is-active {
-  transform: scale(0.94);
-  background: rgba(146, 64, 14, 0.78);
+  transform: scale(0.95);
+  background: rgba(180, 83, 9, 0.84);
   border-color: #fde047;
-  box-shadow: 0 0 22px rgba(251, 191, 36, 0.55);
+  box-shadow: 0 0 24px rgba(251, 191, 36, 0.62);
+}
+
+.touch-btn-dive.is-active .touch-btn-icon {
+  transform: translateY(2px);
 }
 
 .touch-btn-dive.is-active .touch-btn-sub {
@@ -513,51 +521,36 @@ html, body {
 
 .touch-btn.is-depleted {
   opacity: 0.42;
-  border-color: rgba(246, 227, 197, 0.2);
+  border-color: rgba(246, 227, 197, 0.22);
 }
 
 .touch-btn.is-depleted .touch-btn-label {
   color: var(--muted);
 }
 
-/* Portrait tip (hidden by default, shown only in portrait mobile) */
-.portrait-tip {
-  display: none;
-  margin-top: 8px;
-  padding: 5px 10px;
-  border-radius: 999px;
-  background: rgba(232, 168, 73, 0.14);
-  border: 1px solid rgba(232, 168, 73, 0.35);
-  color: var(--gold-bright);
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1.25;
-}
-
-/* Start / Launch Overlay (kept unobtrusive so the cliff scene shines) */
-.launch-overlay {
+/* Dedicated Start Screen Overlay */
+.title-overlay {
   position: fixed;
   inset: 0;
   pointer-events: none;
-  z-index: 9;
+  z-index: 12;
   display: flex;
-  flex-direction: column;
-  justify-content: space-between;
   align-items: center;
-  padding: calc(68px + var(--sat)) calc(20px + var(--sar)) calc(22px + var(--sab)) calc(20px + var(--sal));
+  justify-content: center;
+  padding: calc(58px + var(--sat)) calc(18px + var(--sar)) calc(18px + var(--sab)) calc(18px + var(--sal));
 }
 
 .title-card {
   pointer-events: auto;
   text-align: center;
-  max-width: 500px;
-  padding: 13px 22px 15px;
-  border-radius: 16px;
-  background: linear-gradient(180deg, rgba(22, 13, 8, 0.72), rgba(22, 13, 8, 0.52));
+  width: min(560px, 100%);
+  padding: 16px 24px 18px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, rgba(22, 13, 8, 0.84), rgba(18, 10, 6, 0.72));
   border: 1px solid var(--border-gold);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.42);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.56);
 }
 
 .title-eyebrow {
@@ -569,7 +562,7 @@ html, body {
 }
 
 .game-title {
-  font-size: clamp(32px, 5vw, 52px);
+  font-size: clamp(32px, 5vw, 50px);
   font-weight: 900;
   letter-spacing: 0.1em;
   line-height: 1.05;
@@ -582,18 +575,156 @@ html, body {
 }
 
 .title-sub {
-  margin-top: 8px;
+  margin-top: 7px;
+  font-size: 13px;
+  line-height: 1.42;
+  color: #e9d2b5;
+}
+
+/* Visual 2-column control guide */
+.controls-guide {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.guide-pill {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.055);
+  border: 1px solid rgba(232, 168, 73, 0.28);
+}
+
+.guide-pill strong {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--gold-bright);
+}
+
+.guide-pill span {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.title-primary-action {
+  margin-top: 13px;
+}
+
+.title-actions {
+  margin-top: 10px;
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* Bottom Aiming Overlay */
+.aim-overlay {
+  position: fixed;
+  left: calc(16px + var(--sal));
+  right: calc(16px + var(--sar));
+  bottom: calc(16px + var(--sab));
+  pointer-events: none;
+  z-index: 10;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 12px;
+}
+
+.aim-action-btn {
+  display: none;
+  pointer-events: auto;
+  touch-action: manipulation;
+  flex-shrink: 0;
+  padding: 13px 20px;
+  border-radius: 16px;
+  border: 1.5px solid #fde68a;
+  background: linear-gradient(135deg, #e8a849, #d97706);
+  color: #1c0f06;
+  font-size: 13.5px;
+  font-weight: 900;
+  letter-spacing: 0.07em;
+  cursor: pointer;
+  box-shadow: 0 10px 28px rgba(217, 119, 6, 0.45);
+  white-space: nowrap;
+  transition: transform 0.1s ease, filter 0.12s ease;
+}
+
+.aim-action-btn:active {
+  transform: scale(0.95);
+  filter: brightness(1.08);
+}
+
+body.is-touch .aim-overlay {
+  justify-content: space-between;
+}
+
+body.is-touch .aim-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Portrait Rotate Gate Overlay */
+.rotate-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: radial-gradient(circle at 50% 42%, #2c160c 0%, #120c08 75%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: calc(24px + var(--sat)) calc(24px + var(--sar)) calc(24px + var(--sab)) calc(24px + var(--sal));
+  text-align: center;
+}
+
+.rotate-card {
+  width: min(360px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 26px 22px;
+  border-radius: 20px;
+  background: var(--panel-strong);
+  border: 1px solid var(--border-gold);
+  box-shadow: var(--shadow-lg);
+}
+
+.rotate-icon {
+  font-size: 54px;
+  line-height: 1;
+  animation: rotatePhone 2.2s ease-in-out infinite;
+}
+
+@keyframes rotatePhone {
+  0%, 15% { transform: rotate(0deg); }
+  45%, 70% { transform: rotate(-90deg); }
+  90%, 100% { transform: rotate(0deg); }
+}
+
+.rotate-card h2 {
+  font-size: 22px;
+  font-weight: 900;
+  color: var(--gold-bright);
+}
+
+.rotate-card p {
   font-size: 13.5px;
   line-height: 1.45;
   color: #e9d2b5;
 }
 
-.title-actions {
-  margin-top: 14px;
-  display: flex;
-  justify-content: center;
-  gap: 10px;
-  flex-wrap: wrap;
+.rotate-hint {
+  font-size: 11.5px;
+  line-height: 1.38;
+  color: var(--muted);
+  margin-top: 2px;
 }
 
 .aim-prompt {
@@ -720,6 +851,19 @@ kbd {
   background: rgba(36, 22, 13, 0.85);
   color: var(--cream);
   border-color: var(--border-gold);
+}
+
+.btn-start {
+  min-width: 220px;
+  padding: 12px 26px;
+  font-size: 15px;
+  letter-spacing: 0.08em;
+}
+
+.btn-install {
+  background: rgba(16, 185, 129, 0.18);
+  color: #a7f3d0;
+  border-color: rgba(52, 211, 153, 0.62);
 }
 
 .btn-badge {
@@ -1085,7 +1229,7 @@ body.is-touch .upgrade-buy-btn {
 
 body.is-touch .buff-bar {
   bottom: calc(20px + var(--sab));
-  max-width: calc(100vw - 200px - var(--sal) - var(--sar));
+  max-width: calc(100vw - 290px - var(--sal) - var(--sar));
   flex-wrap: wrap;
   justify-content: center;
   gap: 6px;
@@ -1094,13 +1238,6 @@ body.is-touch .buff-bar {
 body.is-touch .buff-chip {
   font-size: 11px;
   padding: 5px 11px;
-}
-
-/* Subtle portrait tip */
-@media (orientation: portrait) and (max-width: 720px) {
-  .portrait-tip {
-    display: inline-block;
-  }
 }
 
 /* Mobile Landscape (primary mobile mode) */
@@ -1180,43 +1317,65 @@ body.is-touch .buff-chip {
     font-size: 14px;
     border-radius: 8px;
   }
-  .launch-overlay {
-    padding: calc(48px + var(--sat)) calc(12px + var(--sar)) calc(10px + var(--sab)) calc(12px + var(--sal));
+  .title-overlay {
+    padding: calc(46px + var(--sat)) calc(14px + var(--sar)) calc(10px + var(--sab)) calc(14px + var(--sal));
   }
   .title-card {
-    align-self: flex-end;
-    text-align: right;
-    max-width: min(340px, 46vw);
-    padding: 9px 13px;
-    border-radius: 13px;
+    width: min(560px, 100%);
+    padding: 11px 16px 12px;
+    border-radius: 15px;
   }
   .title-eyebrow {
     font-size: 9px;
-    letter-spacing: 0.2em;
+    letter-spacing: 0.22em;
     margin-bottom: 2px;
   }
   .game-title {
-    font-size: clamp(22px, 3.6vw, 30px);
+    font-size: clamp(24px, 4vw, 34px);
     letter-spacing: 0.08em;
   }
   .title-sub {
-    margin-top: 4px;
-    font-size: 11px;
+    margin-top: 3px;
+    font-size: 11.5px;
     line-height: 1.3;
   }
-  .controls-hint {
-    margin-top: 5px;
+  .controls-guide {
+    gap: 6px;
+    margin-top: 8px;
+  }
+  .guide-pill {
+    padding: 5px 8px;
+    border-radius: 9px;
+  }
+  .guide-pill strong {
+    font-size: 11px;
+  }
+  .guide-pill span {
     font-size: 10px;
   }
+  .title-primary-action {
+    margin-top: 9px;
+  }
+  .btn-start {
+    min-width: 196px;
+    padding: 9px 20px;
+    font-size: 13.5px;
+    min-height: 38px;
+  }
   .title-actions {
-    margin-top: 8px;
-    justify-content: flex-end;
-    gap: 7px;
+    margin-top: 7px;
+    gap: 6px;
   }
   .title-actions .btn {
-    padding: 7px 11px;
-    font-size: 11.5px;
-    min-height: 34px;
+    padding: 6px 10px;
+    font-size: 11px;
+    min-height: 32px;
+  }
+  .aim-overlay {
+    left: calc(12px + var(--sal));
+    right: calc(12px + var(--sar));
+    bottom: calc(10px + var(--sab));
+    gap: 8px;
   }
   .aim-prompt {
     padding: 6px 12px;
@@ -1237,21 +1396,30 @@ body.is-touch .buff-chip {
     padding: 5px 9px;
     font-size: 10.5px;
   }
+  .aim-action-btn {
+    padding: 10px 15px;
+    font-size: 12px;
+    border-radius: 12px;
+  }
   .touch-controls {
     left: calc(12px + var(--sal));
     right: calc(12px + var(--sar));
     bottom: calc(10px + var(--sab));
   }
   .touch-btn {
-    width: 74px;
+    min-width: 118px;
     height: 74px;
-    border-radius: 20px;
+    padding: 7px 12px;
+    border-radius: 18px;
   }
   .touch-btn-icon {
-    font-size: 20px;
+    font-size: 19px;
   }
   .touch-btn-label {
-    font-size: 9px;
+    font-size: 10.5px;
+  }
+  .touch-btn-sub {
+    font-size: 8px;
   }
   .storm-warning {
     font-size: 10.5px;
@@ -1310,9 +1478,13 @@ body.is-touch .buff-chip {
   }
 }
 
-@media (max-height: 460px) and (orientation: landscape) {
+@media (max-height: 410px) and (orientation: landscape) {
   .title-sub {
     display: none;
+  }
+  .touch-btn {
+    min-width: 112px;
+    height: 70px;
   }
 }
 

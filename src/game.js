@@ -23,17 +23,25 @@
       this.time = 0;
       this.hitStop = 0;
       this.shake = 0;
+      this.paused = false;
       const vv = typeof window !== 'undefined' ? window.visualViewport : null;
       this.viewWidth = Math.max(1, Math.round(vv ? vv.width : (typeof window !== 'undefined' ? window.innerWidth : 1280)));
       this.viewHeight = Math.max(1, Math.round(vv ? vv.height : (typeof window !== 'undefined' ? window.innerHeight : 720)));
       this.camera = { x: 220, y: -120, zoom: 0.92 };
-      this.resetRun(false);
+      this.resetRun(false, 'ready');
+    }
+
+    setPaused(paused) {
+      this.paused = Boolean(paused);
+      if (this.paused) {
+        this.isDiving = false;
+      }
     }
 
     setViewport(width, height) {
       this.viewWidth = Math.max(1, Math.round(width || 1280));
       this.viewHeight = Math.max(1, Math.round(height || 720));
-      if (this.state === 'aim_angle' || this.state === 'aim_power') {
+      if (this.state === 'ready' || this.state === 'aim_angle' || this.state === 'aim_power') {
         const t = this._getCameraTargets();
         this.camera.x = t.x;
         this.camera.y = t.y;
@@ -67,7 +75,7 @@
       return Math.max(0.76, 0.90 - lv * 0.025);
     }
 
-    resetRun(newSeed = true) {
+    resetRun(newSeed = true, initialState = 'aim_angle') {
       if (newSeed) {
         this.terrain.reset(Math.random() * 10000);
       } else {
@@ -77,7 +85,7 @@
       this.entities.reset();
 
       const startY = this.terrain.getY(CONFIG.LAUNCH_X) - 18;
-      this.state = 'aim_angle'; // aim_angle | aim_power | launching | flying | worm_ride | carryall_swing | engulfed | summary
+      this.state = initialState; // ready | aim_angle | aim_power | launching | flying | worm_ride | carryall_swing | engulfed | summary
       this.aimPhase = 0;
       this.aimAngleDeg = 32;
       this.aimPower = 0.25;
@@ -173,7 +181,7 @@
       Audio.playSpiceCollect(lv + 3);
 
       // Reflect immediately if still on the launch cliff
-      if (this.state === 'aim_angle' || this.state === 'aim_power') {
+      if (this.state === 'ready' || this.state === 'aim_angle' || this.state === 'aim_power') {
         this.maxFlaps = 1 + this.getUpgradeLevel('flaps');
         this.flapsRemaining = this.maxFlaps;
         this.shieldCharges = this.getUpgradeLevel('shield');
@@ -186,7 +194,7 @@
       this.save = window.TG.defaultSave();
       window.TG.persistSave(this.save);
       Audio.setMuted(this.save.muted);
-      this.resetRun(true);
+      this.resetRun(true, 'ready');
     }
 
     toggleMute() {
@@ -194,6 +202,16 @@
       Audio.setMuted(this.save.muted);
       window.TG.persistSave(this.save);
       this.onUIUpdate('mute');
+    }
+
+    startAiming() {
+      if (this.state !== 'ready') return;
+      Audio.unlock();
+      this.state = 'aim_angle';
+      this.aimPhase = 0;
+      Audio.playLock();
+      this._vibrate(10);
+      this.onUIUpdate('state');
     }
 
     handleAction() {
@@ -311,6 +329,11 @@
     }
 
     update(rawDt) {
+      if (this.paused) {
+        Audio.updateContinuous(0, false, 99, false);
+        return;
+      }
+
       const dt = Math.min(0.033, Math.max(0.001, rawDt));
       this.time += dt;
 
@@ -318,6 +341,14 @@
       if (this.hitStop > 0) {
         this.hitStop -= dt;
         this.particles.update(dt * 0.35);
+        return;
+      }
+
+      if (this.state === 'ready') {
+        this.player.angle = -0.22 + Math.sin(this.time * 1.6) * 0.04;
+        this._updateCamera(dt);
+        this.particles.update(dt);
+        Audio.updateContinuous(0, false, 40, false);
         return;
       }
 
@@ -1145,7 +1176,7 @@
       const altitude = Math.max(0, gy - p.y);
       const ridingColossal = this.state === 'worm_ride' && this.activeWorm && this.activeWorm.sizeTier === 'colossal';
       const ridingGiant = this.state === 'worm_ride' && this.activeWorm && this.activeWorm.sizeTier === 'giant';
-      const isAiming = this.state === 'aim_angle' || this.state === 'aim_power';
+      const isPreFlight = this.state === 'ready' || this.state === 'aim_angle' || this.state === 'aim_power';
 
       const vw = this.viewWidth || 1280;
       const vh = this.viewHeight || 720;
@@ -1155,7 +1186,7 @@
         ? 0.38
         : ridingGiant
           ? 0.62
-          : isAiming
+          : isPreFlight
             ? 0.88
             : clamp(1.0 - altitude * 0.00072 - Math.max(0, Math.hypot(p.vx, p.vy) - 520) * 0.00018, 0.56, 0.98);
 
@@ -1168,11 +1199,11 @@
 
       let leadX;
       let targetY;
-      if (isAiming) {
+      if (isPreFlight) {
         const maxAimLead = Math.max(20, halfWorldW - 155);
         if (!isPortrait && vh <= 520) {
-          leadX = clamp(195, 20, maxAimLead);
-          targetY = gy - 105;
+          leadX = clamp(160, 20, maxAimLead);
+          targetY = gy - 110;
         } else if (isPortrait) {
           leadX = clamp(120, 20, maxAimLead);
           targetY = gy - 140;

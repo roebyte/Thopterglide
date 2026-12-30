@@ -36,13 +36,21 @@
   const elTouchFlapMeta = document.getElementById('touch-flap-meta');
 
   // Overlay & buttons
-  const elLaunchOverlay = document.getElementById('launch-overlay');
-  const elControlsHint = document.getElementById('controls-hint');
+  const elTitleOverlay = document.getElementById('title-overlay');
+  const elAimOverlay = document.getElementById('aim-overlay');
+  const elGuideDive = document.getElementById('guide-dive');
+  const elGuideFlap = document.getElementById('guide-flap');
+  const elBtnStartFlight = document.getElementById('btn-start-flight');
+  const elBtnStartFullscreen = document.getElementById('btn-start-fullscreen');
+  const elBtnInstallApp = document.getElementById('btn-install-app');
   const elAimPrompt = document.getElementById('aim-prompt');
   const elAimStepBadge = document.getElementById('aim-step-badge');
   const elAimTitle = document.getElementById('aim-title');
   const elAimDesc = document.getElementById('aim-desc');
   const elBtnAimBack = document.getElementById('btn-aim-back');
+  const elBtnAimAction = document.getElementById('btn-aim-action');
+  const elRotateOverlay = document.getElementById('rotate-overlay');
+  const elBtnRotateFullscreen = document.getElementById('btn-rotate-fullscreen');
   const elBtnMute = document.getElementById('btn-mute');
   const elBtnFullscreen = document.getElementById('btn-fullscreen');
   const elBtnRestartHud = document.getElementById('btn-restart-hud');
@@ -167,13 +175,28 @@
     (typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches) ||
     'ontouchstart' in window ||
     (navigator.maxTouchPoints || 0) > 0;
+  let isPortraitBlocked = false;
+  let deferredInstallPrompt = null;
+
+  const isStandaloneApp = () =>
+    Boolean(
+      (typeof window.matchMedia === 'function' &&
+        (window.matchMedia('(display-mode: fullscreen)').matches ||
+          window.matchMedia('(display-mode: standalone)').matches)) ||
+        window.navigator.standalone === true
+    );
 
   function applyTouchMode() {
     document.body.classList.toggle('is-touch', isTouch);
-    if (elControlsHint) {
-      elControlsHint.innerHTML = isTouch
-        ? 'Tippen: Abschuss · Im Flug: <strong>Links halten</strong> = Sturzflug, <strong>Rechts tippen</strong> = Flügel'
-        : 'LMB / <kbd>Leertaste</kbd>: Abschuss &amp; Flügel · RMB / <kbd>↓</kbd> / <kbd>S</kbd>: Sturzflug (Nase neigen)';
+    if (elGuideDive) {
+      elGuideDive.innerHTML = isTouch
+        ? '<strong>⬇ Links halten</strong><span>Nase neigen (Sturzflug)</span>'
+        : '<strong>RMB / ↓ / S</strong><span>Nase neigen (Sturzflug)</span>';
+    }
+    if (elGuideFlap) {
+      elGuideFlap.innerHTML = isTouch
+        ? '<strong>🪽 Rechts tippen</strong><span>Not-Flügelschlag</span>'
+        : '<strong>LMB / Leertaste</strong><span>Abschuss &amp; Flügelschlag</span>';
     }
   }
   applyTouchMode();
@@ -182,6 +205,7 @@
     if (!isTouch) {
       isTouch = true;
       applyTouchMode();
+      updateOrientationGate();
     }
   }
 
@@ -190,7 +214,7 @@
   let diveKeyHeld = false;
 
   function syncDivingState() {
-    const diving = activeDivePointers.size > 0 || diveKeyHeld;
+    const diving = !isPortraitBlocked && (activeDivePointers.size > 0 || diveKeyHeld);
     if (game) game.setDiving(diving);
     if (elBtnTouchDive) elBtnTouchDive.classList.toggle('is-active', diving);
   }
@@ -199,6 +223,56 @@
     activeDivePointers.clear();
     diveKeyHeld = false;
     syncDivingState();
+  }
+
+  const fsSupported = Boolean(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+
+  function updateFullscreenButtons() {
+    const inFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+    if (elBtnFullscreen) {
+      elBtnFullscreen.classList.toggle('hidden', !fsSupported);
+      elBtnFullscreen.textContent = inFs ? '✕' : '⛶';
+      elBtnFullscreen.setAttribute('aria-label', inFs ? 'Vollbild beenden' : 'Vollbild');
+    }
+    if (elBtnStartFullscreen) {
+      elBtnStartFullscreen.classList.toggle('hidden', !fsSupported || inFs || isStandaloneApp());
+    }
+    if (elBtnRotateFullscreen) {
+      elBtnRotateFullscreen.classList.toggle('hidden', !fsSupported);
+    }
+  }
+
+  function enterLandscapeFullscreen() {
+    const root = document.documentElement;
+    const req = root.requestFullscreen || root.webkitRequestFullscreen;
+    if (!req) return;
+    Promise.resolve(req.call(root))
+      .then(() => {
+        if (screen.orientation && typeof screen.orientation.lock === 'function') {
+          screen.orientation.lock('landscape').catch(() => {});
+        }
+      })
+      .catch(() => {});
+  }
+
+  function updateOrientationGate() {
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const isMobileWidth = Math.min(vw, vh) <= 920;
+    const nextBlocked = (isTouch || isMobileWidth) && vh > vw;
+    if (nextBlocked !== isPortraitBlocked) {
+      isPortraitBlocked = nextBlocked;
+      if (isPortraitBlocked) {
+        clearAllDives();
+      }
+    }
+    if (elRotateOverlay) {
+      elRotateOverlay.classList.toggle('hidden', !isPortraitBlocked);
+    }
+    if (game) {
+      game.setPaused(isPortraitBlocked);
+    }
+    updateFullscreenButtons();
   }
 
   function updateUI(reason) {
@@ -254,8 +328,10 @@
     const biome = game.terrain.getBiome(game.distance);
     elBiome.textContent = biome.name;
     const stormGapMeters = Math.max(0, Math.round((game.player.x - game.stormX) / CONFIG.PIXELS_PER_METER));
+    const isReady = game.state === 'ready';
     const isAiming = game.state === 'aim_angle' || game.state === 'aim_power';
-    elStormGap.textContent = isAiming ? 'Bereit' : `Sturm: ${stormGapMeters} m`;
+    const isPreFlight = isReady || isAiming;
+    elStormGap.textContent = isPreFlight ? 'Bereit' : `Sturm: ${stormGapMeters} m`;
 
     const barMax = Math.max(1200, bestShown * 1.15, game.distance * 1.12);
     const stormPct = Math.max(0, Math.min(100, ((game.stormX / CONFIG.PIXELS_PER_METER) / barMax) * 100));
@@ -271,7 +347,7 @@
     }
 
     // Storm vignette & warning
-    if (!isAiming && game.state !== 'summary' && stormGapMeters < 48) {
+    if (!isPreFlight && game.state !== 'summary' && stormGapMeters < 48) {
       const intensity = Math.max(0, Math.min(1, 1 - stormGapMeters / 48));
       elStormVignette.style.opacity = String(intensity * 0.9);
       elStormWarning.classList.remove('hidden');
@@ -284,18 +360,26 @@
     elBuffTrance.classList.toggle('hidden', game.spiceTranceTimer <= 0);
     elBuffWorm.classList.toggle('hidden', game.state !== 'worm_ride');
     elBuffCarryall.classList.toggle('hidden', game.state !== 'carryall_swing');
-    elBuffSpecial.classList.toggle('hidden', !game.inSpecialZone || isAiming || game.state === 'summary');
+    elBuffSpecial.classList.toggle('hidden', !game.inSpecialZone || isPreFlight || game.state === 'summary');
     elBuffDive.classList.toggle('hidden', !(game.isDiving && game.state === 'flying'));
 
     // Touch controls visibility & state
-    const showTouch = isTouch && !anyModalOpen() && (game.state === 'flying' || game.state === 'launching');
+    const showTouch =
+      isTouch &&
+      !isPortraitBlocked &&
+      !anyModalOpen() &&
+      (game.state === 'flying' || game.state === 'launching');
     elTouchControls.classList.toggle('hidden', !showTouch);
     elBtnTouchDive.classList.toggle('is-active', game.isDiving);
     elBtnTouchFlap.classList.toggle('is-depleted', game.flapsRemaining <= 0);
-    elTouchFlapMeta.textContent = `${game.flapsRemaining}/${game.maxFlaps}`;
+    elTouchFlapMeta.textContent =
+      game.flapChargeProgress > 0
+        ? `${game.flapsRemaining} / ${game.maxFlaps} ⚡`
+        : `${game.flapsRemaining} / ${game.maxFlaps}`;
 
-    // Launch overlay & aiming step text
-    elLaunchOverlay.classList.toggle('hidden', !isAiming);
+    // Dedicated start screen vs bottom aiming bar
+    elTitleOverlay.classList.toggle('hidden', !isReady);
+    elAimOverlay.classList.toggle('hidden', !isAiming);
     if (game.state === 'aim_angle') {
       elAimStepBadge.textContent = '1 / 2';
       elAimTitle.textContent = 'WINKEL EINSTELLEN';
@@ -303,6 +387,7 @@
         ? 'Tippen, um den Abschusswinkel zu fixieren'
         : 'Klick oder <kbd>LEERTASTE</kbd>, um den Abschusswinkel zu fixieren';
       elBtnAimBack.classList.add('hidden');
+      elBtnAimAction.textContent = '🎯 FIXIEREN';
     } else if (game.state === 'aim_power') {
       elAimStepBadge.textContent = '2 / 2';
       elAimTitle.textContent = 'SCHUBKRAFT WÄHLEN';
@@ -310,6 +395,7 @@
         ? 'Tippen in der goldenen <strong>PERF!</strong>-Zone!'
         : 'Treffe die goldene <strong>PERF!</strong>-Zone • <kbd>ESC</kbd> zurück';
       elBtnAimBack.classList.remove('hidden');
+      elBtnAimAction.textContent = '🔥 ZÜNDEN!';
     } else {
       elBtnAimBack.classList.add('hidden');
     }
@@ -354,6 +440,10 @@
       const rect = elHud.getBoundingClientRect();
       renderer.hudClearY = Math.round(rect.bottom + 8);
     }
+    updateOrientationGate();
+    if (game) {
+      updateUI('resize');
+    }
   }
 
   window.addEventListener('resize', handleResize);
@@ -366,51 +456,82 @@
     window.visualViewport.addEventListener('resize', handleResize);
   }
 
-  // Fullscreen toggle (shown only if supported)
-  const fsSupported = Boolean(document.fullscreenEnabled || document.webkitFullscreenEnabled);
-  if (fsSupported && elBtnFullscreen) {
-    elBtnFullscreen.classList.remove('hidden');
-    const updateFsIcon = () => {
-      const inFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
-      elBtnFullscreen.textContent = inFs ? '✕' : '⛶';
-      elBtnFullscreen.setAttribute('aria-label', inFs ? 'Vollbild beenden' : 'Vollbild');
-    };
+  // Fullscreen & landscape lock controls
+  updateFullscreenButtons();
+  if (fsSupported) {
     elBtnFullscreen.addEventListener('click', () => {
       const inFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
       if (inFs) {
         const exit = document.exitFullscreen || document.webkitExitFullscreen;
         if (exit) Promise.resolve(exit.call(document)).catch(() => {});
       } else {
-        const root = document.documentElement;
-        const req = root.requestFullscreen || root.webkitRequestFullscreen;
-        if (req) {
-          Promise.resolve(req.call(root))
-            .then(() => {
-              if (isTouch && screen.orientation && typeof screen.orientation.lock === 'function') {
-                screen.orientation.lock('landscape').catch(() => {});
-              }
-            })
-            .catch(() => {});
-        }
+        enterLandscapeFullscreen();
       }
     });
+    elBtnStartFullscreen.addEventListener('click', enterLandscapeFullscreen);
+    elBtnRotateFullscreen.addEventListener('click', enterLandscapeFullscreen);
     document.addEventListener('fullscreenchange', () => {
-      updateFsIcon();
+      updateFullscreenButtons();
       handleResize();
     });
     document.addEventListener('webkitfullscreenchange', () => {
-      updateFsIcon();
+      updateFullscreenButtons();
       handleResize();
     });
   }
+
+  // Android PWA install prompt
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    if (!isStandaloneApp() && elBtnInstallApp) {
+      elBtnInstallApp.classList.remove('hidden');
+    }
+  });
+  if (elBtnInstallApp) {
+    elBtnInstallApp.addEventListener('click', () => {
+      if (!deferredInstallPrompt) return;
+      const promptEvent = deferredInstallPrompt;
+      deferredInstallPrompt = null;
+      promptEvent.prompt();
+      Promise.resolve(promptEvent.userChoice)
+        .then((choice) => {
+          if (choice && choice.outcome === 'accepted') {
+            elBtnInstallApp.classList.add('hidden');
+          }
+        })
+        .catch(() => {});
+    });
+  }
+  window.addEventListener('appinstalled', () => {
+    deferredInstallPrompt = null;
+    if (elBtnInstallApp) elBtnInstallApp.classList.add('hidden');
+    updateFullscreenButtons();
+  });
+
+  // Register Service Worker for offline / installable PWA support
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    });
+  }
+
+  // Start screen button
+  elBtnStartFlight.addEventListener('click', () => {
+    if (isPortraitBlocked) return;
+    game.startAiming();
+  });
 
   // Event wiring
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
   canvas.addEventListener('pointerdown', (e) => {
-    if (anyModalOpen()) return;
+    if (anyModalOpen() || isPortraitBlocked || game.state === 'ready') return;
     if (e.pointerType === 'touch') {
       enableTouchMode();
+      // Ignore top chrome/HUD band so swiping down Android status bar never triggers an accidental lock/flap
+      const topSafeY = Math.max(54, renderer.hudClearY);
+      if (e.clientY < topSafeY) return;
       e.preventDefault();
       Audio.unlock();
       if (game.state === 'aim_angle' || game.state === 'aim_power') {
@@ -454,6 +575,7 @@
   // Touch buttons
   elBtnTouchDive.addEventListener('pointerdown', (e) => {
     enableTouchMode();
+    if (isPortraitBlocked) return;
     e.preventDefault();
     e.stopPropagation();
     Audio.unlock();
@@ -475,13 +597,14 @@
 
   elBtnTouchFlap.addEventListener('pointerdown', (e) => {
     enableTouchMode();
+    if (isPortraitBlocked) return;
     e.preventDefault();
     e.stopPropagation();
     Audio.unlock();
     game.handleAction();
   });
 
-  // Aim prompt tap & back button
+  // Aim prompt tap, back button, and dedicated touch action trigger
   elBtnAimBack.addEventListener('pointerdown', (e) => {
     e.stopPropagation();
   });
@@ -490,9 +613,18 @@
     game.handleCancel();
   });
   elAimPrompt.addEventListener('pointerdown', (e) => {
+    if (isPortraitBlocked) return;
     if (e.target === elBtnAimBack || elBtnAimBack.contains(e.target)) return;
     if (e.pointerType === 'touch') enableTouchMode();
     e.preventDefault();
+    Audio.unlock();
+    game.handleAction();
+  });
+  elBtnAimAction.addEventListener('pointerdown', (e) => {
+    if (isPortraitBlocked) return;
+    if (e.pointerType === 'touch') enableTouchMode();
+    e.preventDefault();
+    e.stopPropagation();
     Audio.unlock();
     game.handleAction();
   });
@@ -501,6 +633,7 @@
     code === 'ArrowDown' || code === 'KeyS' || code === 'ShiftLeft' || code === 'ShiftRight';
 
   window.addEventListener('keydown', (e) => {
+    if (isPortraitBlocked) return;
     if (isDiveKey(e.code)) {
       if (!anyModalOpen()) {
         e.preventDefault();
@@ -518,7 +651,11 @@
         return;
       }
       e.preventDefault();
-      game.handleAction();
+      if (game.state === 'ready') {
+        game.startAiming();
+      } else {
+        game.handleAction();
+      }
     } else if (e.code === 'Escape') {
       if (!elCodexModal.classList.contains('hidden')) {
         elCodexModal.classList.add('hidden');
@@ -536,7 +673,7 @@
       game.resetRun(true);
     } else if (e.code === 'KeyM') {
       game.toggleMute();
-    } else if (e.code === 'KeyU' && (game.state === 'aim_angle' || game.state === 'aim_power')) {
+    } else if (e.code === 'KeyU' && (game.state === 'ready' || game.state === 'aim_angle' || game.state === 'aim_power')) {
       renderUpgradeCards(elWorkshopUpgrades, game);
       elWorkshopModal.classList.remove('hidden');
       updateUI('modal');

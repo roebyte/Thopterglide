@@ -8,7 +8,11 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>THOPTER GLIDE — Flucht über Arrakis</title>
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="assets/icon.svg" />
+  <link rel="icon" href="favicon.ico" sizes="any" />
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
+  <link rel="stylesheet" href="styles.css?v=2" />
 </head>
 <body>
   <div id="app">
@@ -84,43 +88,68 @@
       <span id="buff-worm" class="buff-chip buff-worm hidden">◈ SHAI-HULUD RITT</span>
       <span id="buff-carryall" class="buff-chip buff-carryall hidden">◈ CARRYALL-SCHLEUDER</span>
       <span id="buff-special" class="buff-chip buff-special hidden">⚡ SPEZIAL-ZONE: DÜNEN-CHAOS!</span>
-      <span id="buff-dive" class="buff-chip buff-dive hidden">⬇ STURZFLUG</span>
+      <span id="buff-dive" class="buff-chip buff-dive hidden">⬇ STURZFLUG (NASE UNTEN)</span>
     </div>
 
-    <!-- Mobile Touch Controls (shown only on touch devices during flight) -->
+    <!-- Mobile Touch Controls (shown only on touch devices during flight in landscape) -->
     <div id="touch-controls" class="touch-controls hidden" aria-label="Touch-Steuerung">
-      <button id="btn-touch-dive" class="touch-btn touch-btn-dive" type="button" aria-label="Sturzflug halten">
+      <button id="btn-touch-dive" class="touch-btn touch-btn-dive" type="button" aria-label="Nase neigen (Sturzflug halten)">
         <span class="touch-btn-icon">⬇</span>
-        <span class="touch-btn-label">STURZFLUG</span>
-        <span class="touch-btn-sub">HALTEN</span>
+        <span class="touch-btn-label">NASE NEIGEN</span>
+        <span class="touch-btn-sub">HALTEN = STURZFLUG</span>
       </button>
       <button id="btn-touch-flap" class="touch-btn touch-btn-flap" type="button" aria-label="Not-Flügelschlag">
         <span class="touch-btn-icon">🪽</span>
-        <span class="touch-btn-label">FLÜGEL</span>
-        <span id="touch-flap-meta" class="touch-btn-sub">1</span>
+        <span class="touch-btn-label">FLÜGELSCHLAG</span>
+        <span id="touch-flap-meta" class="touch-btn-sub">1 / 1</span>
       </button>
     </div>
 
-    <!-- Compact Start / Launch Overlay -->
-    <section id="launch-overlay" class="launch-overlay">
+    <!-- Dedicated Start Screen Overlay (prevents accidental angle locks) -->
+    <section id="title-overlay" class="title-overlay">
       <div class="title-card">
         <div class="title-eyebrow">ARRAKIS • NOTSTART</div>
         <h1 class="game-title">THOPTER <span>GLIDE</span></h1>
-        <p class="title-sub">Der Motor ist hinüber! Rutsche auf dem Bauch über Dünen &amp; Gewürzfelder, reite Sandwürmer und lass den Sturm gemütlich hinter dir.</p>
-        <div id="controls-hint" class="controls-hint">LMB / <kbd>Leertaste</kbd>: Abschuss &amp; Flügel · RMB / <kbd>↓</kbd> / <kbd>S</kbd>: Sturzflug (Nase neigen)</div>
-        <div id="portrait-tip" class="portrait-tip">📱 Tipp: Querformat bietet maximale Weitsicht – hochkant klappt aber auch!</div>
+        <p class="title-sub">Rutsche auf dem Bauch über Dünen &amp; Gewürzfelder, reite Sandwürmer und lass den Sturm hinter dir.</p>
+
+        <div id="controls-guide" class="controls-guide">
+          <div id="guide-dive" class="guide-pill">
+            <strong>RMB / ↓ / S</strong>
+            <span>Nase neigen (Sturzflug)</span>
+          </div>
+          <div id="guide-flap" class="guide-pill">
+            <strong>LMB / Leertaste</strong>
+            <span>Abschuss &amp; Flügelschlag</span>
+          </div>
+        </div>
+
+        <div class="title-primary-action">
+          <button id="btn-start-flight" class="btn btn-primary btn-start" type="button">
+            <span>▶ FLUG STARTEN</span>
+          </button>
+        </div>
+
         <div class="title-actions">
-          <button id="btn-open-workshop" class="btn btn-secondary">
+          <button id="btn-open-workshop" class="btn btn-secondary" type="button">
             <span>⚙ Werkstatt</span>
             <span id="badge-upgrade-avail" class="btn-badge hidden">!</span>
           </button>
-          <button id="btn-open-codex" class="btn btn-secondary">
+          <button id="btn-open-codex" class="btn btn-secondary" type="button">
             <span>✦ Kodex</span>
             <span id="codex-counter" class="btn-meta">0/14</span>
           </button>
+          <button id="btn-start-fullscreen" class="btn btn-secondary hidden" type="button">
+            <span>⛶ Vollbild</span>
+          </button>
+          <button id="btn-install-app" class="btn btn-install hidden" type="button">
+            <span>📲 App installieren</span>
+          </button>
         </div>
       </div>
+    </section>
 
+    <!-- Bottom Aiming Overlay (leaves 100% of cliff, Thopter, and gauge unobstructed) -->
+    <section id="aim-overlay" class="aim-overlay hidden">
       <div id="aim-prompt" class="aim-prompt">
         <div id="aim-step-badge" class="aim-step-badge">1 / 2</div>
         <div class="aim-prompt-text">
@@ -128,6 +157,18 @@
           <span id="aim-desc">Klick oder <kbd>LEERTASTE</kbd>, um den Abschusswinkel zu fixieren</span>
         </div>
         <button id="btn-aim-back" class="aim-back-btn hidden" type="button" aria-label="Zurück zur Winkeleinstellung">↩ Winkel</button>
+      </div>
+      <button id="btn-aim-action" class="aim-action-btn" type="button">🎯 FIXIEREN</button>
+    </section>
+
+    <!-- Portrait Rotate Gate Overlay -->
+    <section id="rotate-overlay" class="rotate-overlay hidden" aria-live="polite">
+      <div class="rotate-card">
+        <div class="rotate-icon" aria-hidden="true">📱</div>
+        <h2>Bitte ins Querformat drehen</h2>
+        <p>THOPTER GLIDE ist für Breitbild optimiert — drehe dein Handy quer, dann geht es sofort weiter.</p>
+        <button id="btn-rotate-fullscreen" class="btn btn-primary hidden" type="button">⛶ Vollbild &amp; Querformat</button>
+        <div class="rotate-hint">Tipp: Über „App installieren“ startet das Spiel direkt im Querformat-Vollbild.</div>
       </div>
     </section>
 
@@ -229,13 +270,13 @@
     </section>
   </div>
 
-  <script src="src/config.js"></script>
-  <script src="src/audio.js"></script>
-  <script src="src/terrain.js"></script>
-  <script src="src/particles.js"></script>
-  <script src="src/entities.js"></script>
-  <script src="src/renderer.js"></script>
-  <script src="src/game.js"></script>
-  <script src="src/main.js"></script>
+  <script src="src/config.js?v=2"></script>
+  <script src="src/audio.js?v=2"></script>
+  <script src="src/terrain.js?v=2"></script>
+  <script src="src/particles.js?v=2"></script>
+  <script src="src/entities.js?v=2"></script>
+  <script src="src/renderer.js?v=2"></script>
+  <script src="src/game.js?v=2"></script>
+  <script src="src/main.js?v=2"></script>
 </body>
 </html>
