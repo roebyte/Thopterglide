@@ -12,7 +12,7 @@
   <link rel="icon" type="image/svg+xml" href="assets/icon.svg" />
   <link rel="icon" href="favicon.ico" sizes="any" />
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
-  <link rel="stylesheet" href="styles.css?v=2" />
+  <link rel="stylesheet" href="styles.css?v=3" />
 </head>
 <body>
   <div id="app">
@@ -61,10 +61,10 @@
           <span class="hud-label">KOMBO</span>
           <span id="hud-combo" class="hud-value">x1</span>
         </div>
-        <div id="hud-flap-wrap" class="hud-pill hud-flap" title="Not-Flügelschlag (Leertaste / Klick im Flug) • 3 Windzellen = +1">
+        <div id="hud-flap-wrap" class="hud-pill hud-flap" title="Not-Flügelschlag • Rutschen, Sturzflüge, Jetstreams &amp; Windzellen laden den Dynamo auf!">
           <span class="hud-label">FLÜGEL</span>
           <span id="hud-flaps" class="hud-pips"></span>
-          <span id="hud-flap-charge" class="flap-charge-bar"></span>
+          <span class="dynamo-track"><span id="hud-dynamo-fill" class="dynamo-fill"></span></span>
         </div>
         <div id="hud-shield-wrap" class="hud-pill hud-shield hidden" title="Holtzman-Schild">
           <span class="hud-label">SCHILD</span>
@@ -80,6 +80,15 @@
     <div id="storm-warning" class="storm-warning hidden">
       <span class="warn-dot"></span>
       <span>CORIOLIS-STURM NAHT!</span>
+    </div>
+
+    <!-- Desktop Rhythm Timing Pill (shown only on non-touch desktop when flaps === 0) -->
+    <div id="desktop-rhythm-pill" class="desktop-rhythm-pill hidden" aria-live="polite">
+      <span class="rhythm-pill-label">⚡ TAKT-IMPULS (<kbd>Leertaste</kbd> / Klick)</span>
+      <span class="rhythm-pill-track">
+        <span class="rhythm-pill-zone"></span>
+        <span id="desktop-rhythm-marker" class="rhythm-pill-marker"></span>
+      </span>
     </div>
 
     <!-- Active Buff Banner -->
@@ -99,9 +108,11 @@
         <span class="touch-btn-sub">HALTEN = STURZFLUG</span>
       </button>
       <button id="btn-touch-flap" class="touch-btn touch-btn-flap" type="button" aria-label="Not-Flügelschlag">
+        <span id="touch-rhythm-ring" class="touch-rhythm-ring" aria-hidden="true"></span>
         <span class="touch-btn-icon">🪽</span>
         <span class="touch-btn-label">FLÜGELSCHLAG</span>
         <span id="touch-flap-meta" class="touch-btn-sub">1 / 1</span>
+        <span class="touch-dynamo-track"><span id="touch-dynamo-fill" class="touch-dynamo-fill"></span></span>
       </button>
     </div>
 
@@ -136,7 +147,7 @@
           </button>
           <button id="btn-open-codex" class="btn btn-secondary" type="button">
             <span>✦ Kodex</span>
-            <span id="codex-counter" class="btn-meta">0/14</span>
+            <span id="codex-counter" class="btn-meta">0/16</span>
           </button>
           <button id="btn-start-fullscreen" class="btn btn-secondary hidden" type="button">
             <span>⛶ Vollbild</span>
@@ -257,7 +268,7 @@
             <div class="modal-eyebrow">FELDDATENBANK</div>
             <h2 id="codex-heading">Arrakis-Kodex</h2>
           </div>
-          <div class="wallet-pill">Entdeckt: <strong id="codex-progress">0 / 14</strong></div>
+          <div class="wallet-pill">Entdeckt: <strong id="codex-progress">0 / 16</strong></div>
         </div>
         <div class="modal-body">
           <p class="modal-lead">Jede Begegnung in der Wüste wird automatisch gespeichert. Kannst du alle Phänomene entdecken?</p>
@@ -270,13 +281,13 @@
     </section>
   </div>
 
-  <script src="src/config.js?v=2"></script>
-  <script src="src/audio.js?v=2"></script>
-  <script src="src/terrain.js?v=2"></script>
-  <script src="src/particles.js?v=2"></script>
-  <script src="src/entities.js?v=2"></script>
-  <script src="src/renderer.js?v=2"></script>
-  <script src="src/game.js?v=2"></script>
-  <script src="src/main.js?v=2"></script>
+  <script src="src/config.js?v=3"></script>
+  <script src="src/audio.js?v=3"></script>
+  <script src="src/terrain.js?v=3"></script>
+  <script src="src/particles.js?v=3"></script>
+  <script src="src/entities.js?v=3"></script>
+  <script src="src/renderer.js?v=3"></script>
+  <script src="src/game.js?v=3"></script>
+  <script src="src/main.js?v=3"></script>
 </body>
 </html>

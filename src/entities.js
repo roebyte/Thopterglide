@@ -89,11 +89,11 @@
       let tierName = forcedTier;
       if (!tierName) {
         const roll = Math.random();
-        if (x > 5400 && roll < 0.04) {
+        if (x > 4200 && roll < 0.06) {
           tierName = 'colossal';
-        } else if (x > 3000 && roll < 0.18) {
+        } else if (x > 2200 && roll < 0.22) {
           tierName = 'giant';
-        } else if (roll < 0.52) {
+        } else if (roll < 0.70) {
           tierName = 'medium';
         } else {
           tierName = 'tiny';
@@ -140,8 +140,57 @@
       });
     }
 
+    spawnJetstream(x, yOffset = 240) {
+      const gy = this.terrain.getY(x);
+      this.entities.push({
+        id: this._id(),
+        type: 'jetstream',
+        x,
+        y: gy - yOffset,
+        width: 250,
+        height: 74,
+        phase: Math.random() * Math.PI * 2,
+        cooldown: 0,
+        dead: false
+      });
+    }
+
+    spawnHarvester(x) {
+      const surf = this.terrain.getSurfaceType(x);
+      const slope = this.terrain.getSlope(x);
+      if (surf === 'quicksand' || Math.abs(slope) >= 0.24) return false;
+      for (let i = 0; i < this.entities.length; i++) {
+        const o = this.entities[i];
+        if ((o.type === 'rock' || o.type === 'harvester') && Math.abs(o.x - x) < 300) {
+          return false;
+        }
+      }
+      const gy = this.terrain.getY(x);
+      this.entities.push({
+        id: this._id(),
+        type: 'harvester',
+        x,
+        y: gy,
+        width: 148,
+        height: 72,
+        vx: 26,
+        phase: Math.random() * Math.PI * 2,
+        cooldown: 0,
+        bounceAnim: 0,
+        dead: false,
+        keepAfterUse: true
+      });
+      return true;
+    }
+
     _spawnRock(x) {
-      if (this.terrain.getSurfaceType(x) === 'glass' || this.terrain.getSurfaceType(x) === 'spice_field') return;
+      const surf = this.terrain.getSurfaceType(x);
+      if (surf === 'drum_sand' || surf === 'spice_field') return;
+      for (let i = 0; i < this.entities.length; i++) {
+        if (this.entities[i].type === 'harvester' && Math.abs(this.entities[i].x - x) < 260) {
+          return;
+        }
+      }
       const gy = this.terrain.getY(x);
       const r2 = this._rand(x * 0.13);
       this.entities.push({
@@ -158,9 +207,10 @@
     _populateChunk(chunkIndex) {
       if (chunkIndex < 0) return;
 
-      // Chunk 0 (0..2600px): clean open desert! (Glass ramp at 605..790 + Spice Field at 1100..1480)
+      // Chunk 0 (0..2600px): welcoming open desert! (Drum sand at 580..810 + Spice Field at 1100..1480 + Jetstream!)
       if (chunkIndex === 0) {
         this.spawnWindCell(920, 170);
+        this.spawnJetstream(1420, 230);
         const gX = 1880;
         this.entities.push({
           id: this._id(),
@@ -172,28 +222,18 @@
           cooldown: 0,
           dead: false
         });
-        this._spawnRock(2380);
         return;
       }
 
       const startX = chunkIndex * CONFIG.CHUNK_SIZE;
       const isSpecial = this.terrain.isSpecialChunk(chunkIndex);
 
-      // Chunk 1: sparse desert with real stakes (NO guaranteed worm!)
+      // Chunk 1: early taste of Harvester bounce, Jetstream, and working Thumper-Worm!
       if (chunkIndex === 1) {
-        this.spawnWindCell(startX + 460, 165);
-        const dX = startX + 1280;
-        this.entities.push({
-          id: this._id(),
-          type: 'drone',
-          x: dX,
-          y: this.terrain.getY(dX) - 135,
-          baseY: this.terrain.getY(dX) - 135,
-          phase: 1.4,
-          radius: 22,
-          dead: false
-        });
-        const tX = startX + 2100;
+        this.spawnWindCell(startX + 440, 165);
+        this.spawnHarvester(startX + 980);
+        this.spawnJetstream(startX + 1480, 240);
+        const tX = startX + 2050;
         this.entities.push({
           id: this._id(),
           type: 'thumper',
@@ -207,7 +247,7 @@
       }
 
       if (isSpecial) {
-        // Rare, exciting Special Zone (5 fun encounters)
+        // Exciting Special Zone with big worm odds, harvesters & jetstreams
         this.entities.push({
           id: this._id(),
           type: 'special_banner',
@@ -217,24 +257,29 @@
           dead: false,
           keepAfterUse: true
         });
-        // Small chance of a rare big worm in a Special Zone
-        if (Math.random() < 0.35 && startX + 1300 - this.lastWormX >= 2800) {
+        if (Math.random() < 0.70 && startX + 1300 - this.lastWormX >= 1800) {
           this.spawnSandworm(startX + 1300);
         }
 
-        const slots = 5;
+        const slots = 6;
         const slotW = CONFIG.CHUNK_SIZE / slots;
         for (let s = 0; s < slots; s++) {
           const seed = chunkIndex * 100 + s * 17;
           const r = this._rand(seed);
           const r2 = this._rand(seed + 11);
-          const x = startX + s * slotW + 140 + r2 * (slotW - 220);
+          const x = startX + s * slotW + 120 + r2 * (slotW - 200);
           const gy = this.terrain.getY(x);
           const surf = this.terrain.getSurfaceType(x);
 
-          if (r < 0.25) {
-            this.spawnWindCell(x, 155 + r2 * 85);
-          } else if (r < 0.44) {
+          if (r < 0.22) {
+            this.spawnJetstream(x, 200 + r2 * 160);
+          } else if (r < 0.38) {
+            if (!this.spawnHarvester(x)) {
+              this.spawnWindCell(x, 165 + r2 * 85);
+            }
+          } else if (r < 0.56) {
+            this.spawnWindCell(x, 155 + r2 * 95);
+          } else if (r < 0.72) {
             this.entities.push({
               id: this._id(),
               type: 'geyser',
@@ -245,7 +290,7 @@
               cooldown: 0,
               dead: false
             });
-          } else if (r < 0.62 && surf !== 'glass') {
+          } else if (r < 0.86 && surf !== 'drum_sand') {
             this.entities.push({
               id: this._id(),
               type: 'mine',
@@ -255,62 +300,63 @@
               phase: r2 * 6,
               dead: false
             });
-          } else if (r < 0.80) {
+          } else {
             this.entities.push({
               id: this._id(),
               type: 'carryall',
               x,
-              y: gy - 320 - r2 * 130,
-              baseY: gy - 320 - r2 * 130,
+              y: gy - 310 - r2 * 140,
+              baseY: gy - 310 - r2 * 140,
               vx: -28 - r * 22,
               phase: seed,
               cooldown: 0,
               dead: false,
               keepAfterUse: true
             });
-          } else {
-            this.entities.push({
-              id: this._id(),
-              type: 'drone',
-              x,
-              y: gy - 130 - r2 * 110,
-              baseY: gy - 130 - r2 * 110,
-              phase: seed,
-              radius: 22,
-              dead: false
-            });
           }
         }
         return;
       }
 
-      // Normal chunks: calm, spacious open desert (~900–1200px between encounters!)
-      const slots = this._rand(chunkIndex * 37) > 0.45 ? 3 : 2;
+      // Normal chunks: flow-first Arrakis desert with fewer rocks, more worms, harvesters, and air boosts!
+      const slots = 3;
       const slotW = CONFIG.CHUNK_SIZE / slots;
       for (let s = 0; s < slots; s++) {
         const seed = chunkIndex * 100 + s * 13;
         const r = this._rand(seed);
         const r2 = this._rand(seed + 7);
-        const x = startX + s * slotW + 190 + r2 * (slotW - 340);
+        const x = startX + s * slotW + 170 + r2 * (slotW - 310);
         const gy = this.terrain.getY(x);
         const surf = this.terrain.getSurfaceType(x);
 
-        if (r < 0.18) {
+        if (r < 0.08 && x > 2800) {
           this._spawnRock(x);
+        } else if (r < 0.19 && surf !== 'quicksand' && x - this.lastWormX >= 1750) {
+          this.spawnSandworm(x);
         } else if (r < 0.33) {
+          if (!this.spawnHarvester(x)) {
+            this.entities.push({
+              id: this._id(),
+              type: 'geyser',
+              x,
+              y: gy,
+              phase: r2 * 6,
+              eruptTimer: 0,
+              cooldown: 0,
+              dead: false
+            });
+          }
+        } else if (r < 0.44) {
           this.entities.push({
             id: this._id(),
-            type: 'drone',
+            type: 'thumper',
             x,
-            y: gy - 115 - r2 * 115,
-            baseY: gy - 115 - r2 * 115,
-            phase: seed,
-            radius: 22,
+            y: gy,
+            phase: r2 * 6,
+            cooldown: 0,
             dead: false
           });
-        } else if (r < 0.52) {
-          this.spawnWindCell(x, 145 + r2 * 85);
-        } else if (r < 0.63) {
+        } else if (r < 0.56) {
           this.entities.push({
             id: this._id(),
             type: 'geyser',
@@ -321,18 +367,20 @@
             cooldown: 0,
             dead: false
           });
-        } else if (r < 0.75) {
+        } else if (r < 0.70) {
           this.entities.push({
             id: this._id(),
             type: 'thermal',
             x,
             y: gy,
-            width: 118,
-            height: 410,
+            width: 124,
+            height: 500,
             phase: r2 * 6,
             dead: false
           });
-        } else if (r < 0.83 && surf !== 'glass' && surf !== 'spice_field') {
+        } else if (r < 0.82) {
+          this.spawnWindCell(x, 145 + r2 * 95);
+        } else if (r < 0.90 && surf !== 'drum_sand' && surf !== 'spice_field') {
           this.entities.push({
             id: this._id(),
             type: 'mine',
@@ -342,30 +390,18 @@
             phase: r2 * 6,
             dead: false
           });
-        } else if (r < 0.89) {
+        } else if (r < 0.96) {
           this.entities.push({
             id: this._id(),
-            type: 'thumper',
+            type: 'drone',
             x,
-            y: gy,
-            phase: r2 * 6,
-            cooldown: 0,
+            y: gy - 120 - r2 * 115,
+            baseY: gy - 120 - r2 * 115,
+            phase: seed,
+            radius: 22,
             dead: false
           });
-        } else if (r < 0.94) {
-          this.entities.push({
-            id: this._id(),
-            type: 'carryall',
-            x,
-            y: gy - 335 - r2 * 130,
-            baseY: gy - 335 - r2 * 130,
-            vx: -30 - r * 20,
-            phase: seed,
-            cooldown: 0,
-            dead: false,
-            keepAfterUse: true
-          });
-        } else if (r < 0.97) {
+        } else {
           this.entities.push({
             id: this._id(),
             type: 'shield_pickup',
@@ -375,10 +411,37 @@
             phase: r2 * 6,
             dead: false
           });
-        } else if (surf === 'sand' && x - this.lastWormX >= 3400) {
-          this.spawnSandworm(x);
+        }
+      }
+
+      // Dedicated mid/high-air boost layer (2 extra air encounters per chunk!)
+      const airPositions = [
+        startX + 700 + this._rand(chunkIndex * 29 + 1) * 450,
+        startX + 1750 + this._rand(chunkIndex * 29 + 2) * 550
+      ];
+      for (let a = 0; a < airPositions.length; a++) {
+        const ax = airPositions[a];
+        const ar = this._rand(chunkIndex * 41 + a * 19);
+        const ar2 = this._rand(chunkIndex * 53 + a * 23);
+        const alt = 210 + ar2 * 230;
+        if (ar < 0.55) {
+          this.spawnJetstream(ax, alt);
+        } else if (ar < 0.80) {
+          const gy = this.terrain.getY(ax);
+          this.entities.push({
+            id: this._id(),
+            type: 'carryall',
+            x: ax,
+            y: gy - Math.max(280, alt + 70),
+            baseY: gy - Math.max(280, alt + 70),
+            vx: -28 - ar * 18,
+            phase: chunkIndex * 7 + a,
+            cooldown: 0,
+            dead: false,
+            keepAfterUse: true
+          });
         } else {
-          this._spawnRock(x);
+          this.spawnWindCell(ax, alt);
         }
       }
     }
@@ -391,6 +454,12 @@
 
         if (e.type === 'geyser' && e.eruptTimer > 0) {
           e.eruptTimer = Math.max(0, e.eruptTimer - dt);
+        }
+
+        if (e.type === 'harvester' && !e.dead) {
+          e.x += e.vx * dt;
+          e.y = this.terrain.getY(e.x);
+          if (e.bounceAnim > 0) e.bounceAnim = Math.max(0, e.bounceAnim - dt);
         }
 
         if (e.type === 'carryall') {

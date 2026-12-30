@@ -9,11 +9,11 @@ Dein Hauptmotor ist ausgefallen — mit einem letzten Not-Impuls schleuderst du 
 
 ### Highlights
 - **Bauch-Rutsch-Thopter** ohne Kufen mit eingeklappbaren Libellen-Flügeln und Cockpit-Pilot
-- **Aufladbare Not-Flügelschläge** (3 grüne **Wind-Kondensatoren** = +1 Flügelschlag)
-- **Echte Gewürzfelder** auf dem Dünensand, **Glas-Dünen**, **Treibsand-Senken**, **Fremen-Klopfer**, **Spice-Geysire**, **Carryalls**, **Impuls-Minen**, **Holtzman-Schilde**, **Harkonnen-Drohnen** & tödliche **Basalt-Felsnadeln**
+- **Flügel-Dynamo & Takt-Impuls:** Rutschen, Sturzflüge, Jetstreams & Windzellen laden den Not-Flügelschlag auf – bei `0` Flügeln rettet dich ein pulsierendes Timing-Minigame!
+- **Trommelsand-Dünen**, **Gewürzfelder**, **Spice-Harvester** (oben bouncen, seitlich ausweichen!), **Coriolis-Jetstreams**, **Fremen-Klopfer** (lockt Würmer direkt in die Landezone), **Spice-Geysire**, **Carryalls**, **Impuls-Minen**, **Holtzman-Schilde**, **Treibsand-Senken**, **Harkonnen-Drohnen** & **Basalt-Felsnadeln**
 - **Seltene Sandwürmer in 4 Größen** (*Jungwurm*, *Sandwurm*, *Großer Shai-Hulud* & der legendäre, bildschirmfüllende *Der Alte Mann*)
 - **4 Biome** (*Erg von Arrakeen → Gewürzbecken → Schildwall-Schluchten → Die Tiefe Wüste*)
-- **Thopter-Werkstatt** (5 aufrüstbare Systeme) & **Arrakis-Kodex (14 Einträge)** mit `localStorage`-Speicherung
+- **Thopter-Werkstatt** (5 aufrüstbare Systeme) & **Arrakis-Kodex (16 Einträge)** mit `localStorage`-Speicherung
 - **Prozeduraler Web-Audio-Sound** (Wind, Sandrutschen, Sturm-Grollen, Wurm-Gebrüll, Spice-Chimes)
 
 ## Steuerung
