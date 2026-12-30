@@ -12,7 +12,7 @@
   <link rel="icon" type="image/svg+xml" href="assets/icon.svg" />
   <link rel="icon" href="favicon.ico" sizes="any" />
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
-  <link rel="stylesheet" href="styles.css?v=3" />
+  <link rel="stylesheet" href="styles.css?v=4" />
 </head>
 <body>
   <div id="app">
@@ -56,6 +56,10 @@
         <div class="hud-pill hud-spice">
           <span class="hud-label">SPICE</span>
           <span id="hud-spice" class="hud-value">✦ 0</span>
+        </div>
+        <div class="hud-pill hud-solari" title="Solari — für Karten-Packs &amp; Thopter-Skins">
+          <span class="hud-label">SOLARI</span>
+          <span id="hud-solari" class="hud-value">◉ 60</span>
         </div>
         <div id="hud-combo-wrap" class="hud-pill hud-combo hidden">
           <span class="hud-label">KOMBO</span>
@@ -141,6 +145,11 @@
         </div>
 
         <div class="title-actions">
+          <button id="btn-open-hangar" class="btn btn-secondary" type="button">
+            <span>🃏 Packs &amp; Skins</span>
+            <span id="badge-pack-avail" class="btn-badge hidden">!</span>
+            <span id="skin-counter" class="btn-meta btn-meta-solari">1/8</span>
+          </button>
           <button id="btn-open-workshop" class="btn btn-secondary" type="button">
             <span>⚙ Werkstatt</span>
             <span id="badge-upgrade-avail" class="btn-badge hidden">!</span>
@@ -212,15 +221,17 @@
               <span class="stat-label">Beste Kombo</span>
               <span id="sum-combo" class="stat-value">x1</span>
             </div>
-            <div class="stat-box">
-              <span class="stat-label">Interaktionen</span>
-              <span id="sum-hits" class="stat-value">0</span>
-            </div>
             <div class="stat-box stat-spice">
               <span class="stat-label">Spice gesammelt</span>
               <span id="sum-spice-run" class="stat-value">+0 ✦</span>
             </div>
+            <div class="stat-box stat-solari">
+              <span class="stat-label">Solari verdient</span>
+              <span id="sum-solari-run" class="stat-value">+0 ◉</span>
+            </div>
           </div>
+
+          <div id="summary-missions" class="summary-missions"></div>
 
           <div class="summary-shop-header">
             <h3>⚙ Werkstatt — Verbessere deinen Thopter</h3>
@@ -230,11 +241,77 @@
         </div>
 
         <div class="modal-footer">
-          <button id="btn-summary-codex" class="btn btn-secondary">✦ Arrakis-Kodex</button>
+          <button id="btn-summary-hangar" class="btn btn-secondary">
+            <span>🃏 Packs &amp; Skins</span>
+            <span id="badge-summary-pack" class="btn-badge hidden">!</span>
+          </button>
+          <button id="btn-summary-codex" class="btn btn-secondary">✦ Kodex</button>
           <button id="btn-play-again" class="btn btn-primary">
             <span>NOCHMAL FLIEGEN</span>
             <kbd>R</kbd>
           </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Hangar Modal (Card Packs, Skin Album & Missions) -->
+    <section id="hangar-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="hangar-heading">
+      <div class="modal-card hangar-card">
+        <div class="modal-header">
+          <div>
+            <div class="modal-eyebrow">IMPERIALER HANGAR</div>
+            <h2 id="hangar-heading">Packs &amp; Skins</h2>
+          </div>
+          <div class="wallet-pill wallet-pill-solari">Solari: <strong id="hangar-wallet">◉ 60</strong></div>
+        </div>
+
+        <nav class="hangar-tabs" aria-label="Hangar-Bereiche">
+          <button class="hangar-tab active" type="button" data-tab="packs">🃏 Packs</button>
+          <button class="hangar-tab" type="button" data-tab="skins">✈ Skins (<span id="hangar-skin-count">1/8</span>)</button>
+          <button class="hangar-tab" type="button" data-tab="missions">🎯 Missionen</button>
+        </nav>
+
+        <div class="modal-body">
+          <!-- Packs Tab -->
+          <div id="hangar-tab-packs" class="hangar-pane">
+            <div id="packs-view">
+              <p class="modal-lead">Öffne Karten-Packs mit <strong>Solari (◉)</strong> für neue Ornithopter-Skins! Duplikate schalten glänzende <strong>★ FOIL</strong>-Varianten frei und erstatten Solari.</p>
+              <div id="packs-grid" class="packs-grid"></div>
+            </div>
+
+            <div id="pack-reveal-stage" class="pack-reveal-stage hidden">
+              <div class="reveal-header">
+                <h3 id="reveal-title">Pack geöffnet!</h3>
+                <p id="reveal-sub" class="reveal-sub">Tippe auf eine Karte, um sie sofort umzudrehen.</p>
+              </div>
+              <div id="reveal-cards-row" class="reveal-cards-row"></div>
+              <div id="reveal-summary" class="reveal-summary hidden"></div>
+              <div class="reveal-actions">
+                <button id="btn-reveal-back" class="btn btn-secondary" type="button">← Zurück zu Packs</button>
+                <button id="btn-reveal-again" class="btn btn-primary" type="button">Nochmal öffnen</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Skins Tab -->
+          <div id="hangar-tab-skins" class="hangar-pane hidden">
+            <p class="modal-lead">Wähle deinen ausgerüsteten Thopter-Skin — Farben, Schwingen, Triebwerk und Flugspur ändern sich sofort im Spiel.</p>
+            <div id="skins-grid" class="skins-grid"></div>
+          </div>
+
+          <!-- Missions Tab -->
+          <div id="hangar-tab-missions" class="hangar-pane hidden">
+            <p class="modal-lead">Erfülle Flug-Missionen innerhalb eines Runs für große <strong>Solari-Prämien</strong>. Abgeschlossene Missionen werden vor dem nächsten Flug automatisch ersetzt.</p>
+            <div id="missions-list" class="missions-list"></div>
+            <div class="solari-tips">
+              <strong>So verdienst du zusätzlich Solari (◉):</strong>
+              <span>250m-Meilensteine (+10) • Sandwurm (+15 / Kolossal +40) • Harvester-Bounce (+12) • Takt-Impuls (+8) • Perfekte Zündung (+6) • Perfekter Sturzflug (+5) • Distanz-Bonus am Flugende</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button id="btn-close-hangar" class="btn btn-primary">SCHLIESSEN</button>
         </div>
       </div>
     </section>
@@ -281,13 +358,13 @@
     </section>
   </div>
 
-  <script src="src/config.js?v=3"></script>
-  <script src="src/audio.js?v=3"></script>
-  <script src="src/terrain.js?v=3"></script>
-  <script src="src/particles.js?v=3"></script>
-  <script src="src/entities.js?v=3"></script>
-  <script src="src/renderer.js?v=3"></script>
-  <script src="src/game.js?v=3"></script>
-  <script src="src/main.js?v=3"></script>
+  <script src="src/config.js?v=4"></script>
+  <script src="src/audio.js?v=4"></script>
+  <script src="src/terrain.js?v=4"></script>
+  <script src="src/particles.js?v=4"></script>
+  <script src="src/entities.js?v=4"></script>
+  <script src="src/renderer.js?v=4"></script>
+  <script src="src/game.js?v=4"></script>
+  <script src="src/main.js?v=4"></script>
 </body>
 </html>

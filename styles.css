@@ -8,6 +8,8 @@
   --gold-bright: #ffd37a;
   --spice: #a86ef7;
   --spice-bright: #cfa9ff;
+  --solari: #facc15;
+  --solari-bright: #fef08a;
   --cyan: #38bdf8;
   --crimson: #ef4444;
   --emerald: #34d399;
@@ -141,6 +143,14 @@ html, body {
 
 .hud-spice .hud-value {
   color: var(--spice-bright);
+}
+
+.hud-solari {
+  border-color: rgba(250, 204, 21, 0.42);
+}
+
+.hud-solari .hud-value {
+  color: var(--solari-bright);
 }
 
 .hud-combo {
@@ -1340,6 +1350,668 @@ kbd {
   color: var(--muted);
 }
 
+/* Etappe 2: Solari, Missions, Hangar Packs & Skins */
+.btn-meta-solari {
+  color: var(--solari-bright);
+}
+
+.wallet-pill-solari {
+  background: rgba(250, 204, 21, 0.14);
+  border-color: rgba(250, 204, 21, 0.5);
+  color: var(--solari-bright);
+}
+
+.stat-solari {
+  background: rgba(250, 204, 21, 0.12);
+  border-color: rgba(250, 204, 21, 0.45);
+}
+
+.stat-solari .stat-value {
+  color: var(--solari-bright);
+}
+
+.summary-missions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+  margin-bottom: 14px;
+}
+
+.summary-missions:empty {
+  display: none;
+}
+
+.sum-mission-chip {
+  padding: 6px 9px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sum-mission-chip.done {
+  background: rgba(250, 204, 21, 0.13);
+  border-color: rgba(250, 204, 21, 0.55);
+}
+
+.sum-mission-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--cream);
+}
+
+.sum-mission-reward {
+  color: var(--solari-bright);
+  font-size: 10.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.sum-mission-bar {
+  height: 4px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.sum-mission-fill {
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, var(--gold), var(--solari));
+  transition: width 0.25s ease;
+}
+
+.sum-mission-chip.done .sum-mission-fill {
+  background: linear-gradient(90deg, #34d399, var(--solari-bright));
+}
+
+.hangar-card {
+  width: min(880px, 100%);
+}
+
+.hangar-tabs {
+  flex-shrink: 0;
+  display: flex;
+  gap: 6px;
+  padding: 8px 24px;
+  background: rgba(16, 9, 5, 0.65);
+  border-bottom: 1px solid rgba(246, 227, 197, 0.08);
+  overflow-x: auto;
+}
+
+.hangar-tab {
+  flex: 1 1 auto;
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: rgba(255, 255, 255, 0.045);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.hangar-tab:hover {
+  color: var(--cream);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.hangar-tab.active {
+  background: linear-gradient(135deg, rgba(250, 204, 21, 0.2), rgba(232, 168, 73, 0.14));
+  border-color: rgba(250, 204, 21, 0.6);
+  color: var(--solari-bright);
+}
+
+.hangar-pane.hidden {
+  display: none !important;
+}
+
+/* Packs Grid */
+.packs-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.pack-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 16px;
+  background: linear-gradient(165deg, rgba(42, 26, 16, 0.9), rgba(20, 12, 8, 0.95));
+  border: 1.5px solid var(--pack-accent, var(--border-gold));
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.4);
+  overflow: hidden;
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.pack-card::before {
+  content: '';
+  position: absolute;
+  inset: -40% -20% auto -20%;
+  height: 110px;
+  background: radial-gradient(circle, var(--pack-accent, #e8a849), transparent 70%);
+  opacity: 0.2;
+  pointer-events: none;
+}
+
+.pack-card.affordable:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.5), 0 0 18px rgba(250, 204, 21, 0.22);
+}
+
+.pack-icon-wrap {
+  font-size: 38px;
+  line-height: 1.05;
+  text-align: center;
+  margin-top: 2px;
+  filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.55));
+}
+
+.pack-name {
+  font-size: 16px;
+  font-weight: 900;
+  color: var(--cream);
+  text-align: center;
+  margin-top: 4px;
+}
+
+.pack-tagline {
+  font-size: 11.5px;
+  color: var(--solari-bright);
+  text-align: center;
+  font-weight: 700;
+  margin-top: 2px;
+}
+
+.pack-odds {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+  margin-top: 8px;
+}
+
+.odds-chip {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--muted);
+}
+
+.odds-chip.rare { color: #7dd3fc; }
+.odds-chip.epic { color: #d8b4fe; }
+.odds-chip.legendary { color: #fde047; }
+
+.pack-buy-btn {
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(250, 204, 21, 0.65);
+  background: linear-gradient(135deg, rgba(250, 204, 21, 0.26), rgba(217, 119, 6, 0.34));
+  color: var(--solari-bright);
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: transform 0.12s ease, filter 0.15s ease;
+}
+
+.pack-buy-btn:hover:not(:disabled) {
+  filter: brightness(1.14);
+  transform: translateY(-1px);
+}
+
+.pack-buy-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* Pack Opening 3D Card-Flip Stage */
+.pack-reveal-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.reveal-header {
+  text-align: center;
+}
+
+.reveal-header h3 {
+  font-size: 18px;
+  font-weight: 900;
+  color: var(--solari-bright);
+}
+
+.reveal-sub {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.reveal-cards-row {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  width: 100%;
+}
+
+.flip-card {
+  width: 196px;
+  height: 238px;
+  perspective: 900px;
+  cursor: pointer;
+}
+
+.flip-card-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.58s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.flip-card.flipped .flip-card-inner {
+  transform: rotateY(180deg);
+}
+
+.flip-card-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 2px solid var(--border-gold);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+}
+
+.flip-card-back {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: radial-gradient(circle at 50% 35%, #4a2a14 0%, #1a0f08 82%);
+  border-color: rgba(250, 204, 21, 0.65);
+}
+
+.flip-card-back-emblem {
+  font-size: 42px;
+  filter: drop-shadow(0 0 14px rgba(250, 204, 21, 0.55));
+}
+
+.flip-card-back-label {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  color: var(--solari-bright);
+}
+
+.flip-card-front {
+  transform: rotateY(180deg);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 9px;
+  background: linear-gradient(170deg, #27180f, #140b07);
+}
+
+.flip-card-front.rarity-common {
+  border-color: rgba(203, 213, 225, 0.62);
+}
+
+.flip-card-front.rarity-rare {
+  border-color: rgba(56, 189, 248, 0.85);
+  box-shadow: 0 0 22px rgba(56, 189, 248, 0.35);
+}
+
+.flip-card-front.rarity-epic {
+  border-color: rgba(192, 132, 252, 0.92);
+  box-shadow: 0 0 24px rgba(192, 132, 252, 0.42);
+}
+
+.flip-card-front.rarity-legendary {
+  border-color: rgba(251, 191, 36, 0.98);
+  box-shadow: 0 0 30px rgba(251, 191, 36, 0.55);
+}
+
+.flip-card-front.is-foil::after,
+.skin-card.is-foil::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    120deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.16) 44%,
+    rgba(254, 240, 138, 0.26) 50%,
+    rgba(103, 232, 249, 0.16) 56%,
+    transparent 80%
+  );
+  background-size: 260% 260%;
+  animation: foilShimmer 3.2s linear infinite;
+}
+
+@keyframes foilShimmer {
+  0% { background-position: 120% 0%; }
+  100% { background-position: -120% 100%; }
+}
+
+.card-status-badge {
+  align-self: flex-start;
+  font-size: 9.5px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  padding: 2px 7px;
+  border-radius: 99px;
+}
+
+.card-status-badge.new {
+  background: #10b981;
+  color: #052e16;
+}
+
+.card-status-badge.foil {
+  background: linear-gradient(90deg, #fde047, #67e8f9);
+  color: #1c1006;
+}
+
+.card-status-badge.duplicate {
+  background: rgba(250, 204, 21, 0.2);
+  color: var(--solari-bright);
+  border: 1px solid rgba(250, 204, 21, 0.48);
+}
+
+.reveal-skin-canvas {
+  width: 100%;
+  height: 92px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  display: block;
+}
+
+.reveal-skin-name {
+  font-size: 13px;
+  font-weight: 900;
+  color: var(--cream);
+  line-height: 1.2;
+}
+
+.reveal-skin-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.reveal-skin-meta span:first-child {
+  flex-shrink: 0;
+}
+
+.reveal-skin-meta span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reveal-equip-btn {
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border-gold);
+  background: rgba(232, 168, 73, 0.2);
+  color: var(--gold-bright);
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.reveal-equip-btn.equipped {
+  border-color: rgba(52, 211, 153, 0.6);
+  background: rgba(16, 185, 129, 0.2);
+  color: #6ee7b7;
+}
+
+.reveal-summary {
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: rgba(250, 204, 21, 0.13);
+  border: 1px solid rgba(250, 204, 21, 0.45);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--solari-bright);
+}
+
+.reveal-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+/* Skin Album Grid */
+.skins-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+  gap: 10px;
+}
+
+.skin-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1.5px solid var(--border-subtle);
+  overflow: hidden;
+}
+
+.skin-card.owned.rarity-rare { border-color: rgba(56, 189, 248, 0.58); }
+.skin-card.owned.rarity-epic { border-color: rgba(192, 132, 252, 0.65); }
+.skin-card.owned.rarity-legendary { border-color: rgba(251, 191, 36, 0.8); }
+
+.skin-card.equipped {
+  box-shadow: 0 0 18px rgba(52, 211, 153, 0.28);
+  border-color: rgba(52, 211, 153, 0.85) !important;
+}
+
+.skin-card.locked {
+  opacity: 0.68;
+}
+
+.skin-preview-canvas {
+  width: 100%;
+  aspect-ratio: 2 / 1;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  display: block;
+}
+
+.skin-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.rarity-pill {
+  font-size: 9px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  padding: 2px 6px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.foil-badge {
+  font-size: 9px;
+  font-weight: 900;
+  padding: 2px 6px;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #fde047, #67e8f9);
+  color: #1c1006;
+}
+
+.skin-name {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--cream);
+  margin-top: 2px;
+}
+
+.skin-house {
+  font-size: 10.5px;
+  color: var(--gold);
+  font-weight: 700;
+}
+
+.skin-desc {
+  font-size: 11px;
+  line-height: 1.32;
+  color: var(--muted);
+}
+
+.skin-equip-btn {
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--border-gold);
+  background: rgba(232, 168, 73, 0.16);
+  color: var(--gold-bright);
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.skin-equip-btn.equipped {
+  border-color: rgba(52, 211, 153, 0.65);
+  background: rgba(16, 185, 129, 0.2);
+  color: #6ee7b7;
+  cursor: default;
+}
+
+.skin-equip-btn:disabled:not(.equipped) {
+  opacity: 0.45;
+  cursor: not-allowed;
+  border-color: var(--border-subtle);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--muted);
+}
+
+/* Missions Tab */
+.missions-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mission-card {
+  padding: 12px 14px;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.mission-card.done {
+  background: rgba(250, 204, 21, 0.12);
+  border-color: rgba(250, 204, 21, 0.58);
+}
+
+.mission-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.mission-title {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--cream);
+}
+
+.mission-reward-pill {
+  padding: 3px 9px;
+  border-radius: 99px;
+  background: rgba(250, 204, 21, 0.16);
+  border: 1px solid rgba(250, 204, 21, 0.5);
+  color: var(--solari-bright);
+  font-size: 12px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.mission-progress-track {
+  height: 7px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.mission-progress-fill {
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, var(--gold), var(--solari));
+  transition: width 0.25s ease;
+}
+
+.mission-card.done .mission-progress-fill {
+  background: linear-gradient(90deg, #34d399, var(--solari-bright));
+}
+
+.mission-meta {
+  font-size: 11.5px;
+  color: var(--muted);
+  display: flex;
+  justify-content: space-between;
+}
+
+.solari-tips {
+  margin-top: 14px;
+  padding: 11px 14px;
+  border-radius: 12px;
+  background: rgba(250, 204, 21, 0.08);
+  border: 1px solid rgba(250, 204, 21, 0.28);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #fde68a;
+}
+
+.solari-tips span {
+  color: var(--cream);
+}
+
 .modal-footer {
   flex-shrink: 0;
   display: flex;
@@ -1620,6 +2292,111 @@ body.is-touch .buff-chip {
   .codex-item {
     padding: 9px;
   }
+  .summary-missions {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+    margin-bottom: 9px;
+  }
+  .sum-mission-chip {
+    padding: 4px 7px;
+  }
+  .sum-mission-top {
+    font-size: 9.5px;
+  }
+  .hangar-tabs {
+    padding: 6px 14px;
+    gap: 5px;
+  }
+  .hangar-tab {
+    padding: 6px 10px;
+    font-size: 11.5px;
+  }
+  .hangar-card .modal-lead {
+    font-size: 11px;
+    margin-bottom: 6px;
+  }
+  .packs-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .pack-card {
+    padding: 8px 9px;
+    gap: 6px;
+  }
+  .pack-icon-wrap {
+    font-size: 23px;
+  }
+  .pack-name {
+    font-size: 13.5px;
+  }
+  .pack-tagline {
+    font-size: 10px;
+  }
+  .pack-odds {
+    margin-top: 4px;
+    gap: 3px;
+  }
+  .pack-buy-btn {
+    padding: 7px 9px;
+    font-size: 11.5px;
+    min-height: 34px;
+  }
+  .pack-reveal-stage {
+    gap: 7px;
+  }
+  .reveal-header h3 {
+    font-size: 15px;
+  }
+  .reveal-sub {
+    display: none;
+  }
+  .flip-card {
+    width: 184px;
+    height: 176px;
+  }
+  .flip-card-front {
+    padding: 7px;
+  }
+  .reveal-skin-canvas {
+    height: 60px;
+  }
+  .reveal-skin-name {
+    font-size: 11.5px;
+  }
+  .reveal-skin-meta {
+    font-size: 9.5px;
+  }
+  .reveal-equip-btn {
+    padding: 5px 6px;
+    font-size: 10.5px;
+  }
+  .skins-grid {
+    grid-template-columns: repeat(auto-fill, minmax(158px, 1fr));
+    gap: 8px;
+  }
+  .skin-card {
+    padding: 8px;
+    gap: 5px;
+  }
+  .skin-desc {
+    font-size: 10px;
+  }
+  .skin-equip-btn {
+    padding: 6px 8px;
+    font-size: 10.5px;
+    min-height: 32px;
+  }
+  .mission-card {
+    padding: 9px 11px;
+    gap: 5px;
+  }
+  .mission-title {
+    font-size: 12.5px;
+  }
+  .solari-tips {
+    font-size: 10.5px;
+    padding: 8px 10px;
+  }
 }
 
 @media (max-height: 410px) and (orientation: landscape) {
@@ -1632,9 +2409,18 @@ body.is-touch .buff-chip {
   }
 }
 
-@media (max-height: 520px) and (max-width: 680px) and (orientation: landscape) {
+@media (max-height: 520px) and (max-width: 720px) and (orientation: landscape) {
   .hud-speed {
     display: none;
+  }
+}
+
+@media (max-height: 520px) and (max-width: 600px) and (orientation: landscape) {
+  .hud-solari {
+    display: none;
+  }
+  .packs-grid {
+    grid-template-columns: 1fr;
   }
 }
 
