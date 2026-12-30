@@ -267,6 +267,42 @@
       this._noiseBurst(0.75, 420, 0.8, 0.38, 'lowpass', 75);
       this._tone('sawtooth', 130, 36, 0.72, 0.18);
     }
+
+    playSolariCollect() {
+      this._tone('sine', 880, 1174.66, 0.12, 0.1);
+      this._tone('triangle', 1318.5, 1760, 0.16, 0.08, 0.045);
+    }
+
+    playMissionComplete() {
+      this._tone('triangle', 392, 392, 0.22, 0.12, 0);
+      this._tone('triangle', 493.88, 493.88, 0.24, 0.12, 0.07);
+      this._tone('sine', 587.33, 783.99, 0.42, 0.15, 0.14);
+    }
+
+    playCardFlip() {
+      this._noiseBurst(0.06, 1600, 1.8, 0.1, 'bandpass', 600);
+      this._tone('triangle', 520, 740, 0.08, 0.07);
+    }
+
+    playPackOpen(rarity = 'common') {
+      this._noiseBurst(0.32, 360, 0.9, 0.22, 'bandpass', 2400);
+      if (rarity === 'legendary') {
+        const notes = [293.66, 440, 587.33, 739.99, 880, 1174.66];
+        notes.forEach((n, i) => {
+          this._tone('triangle', n, n * 1.008, 0.65, 0.13, i * 0.065);
+        });
+      } else if (rarity === 'epic') {
+        const notes = [329.63, 493.88, 659.25, 987.77];
+        notes.forEach((n, i) => {
+          this._tone('triangle', n, n * 1.005, 0.5, 0.12, i * 0.07);
+        });
+      } else if (rarity === 'rare') {
+        this._tone('triangle', 392, 392, 0.32, 0.12, 0.04);
+        this._tone('sine', 587.33, 783.99, 0.42, 0.12, 0.12);
+      } else {
+        this._tone('triangle', 349.23, 523.25, 0.28, 0.1, 0.05);
+      }
+    }
   }
 
   window.TG.Audio = new SoundEngine();

@@ -13,8 +13,9 @@ Dein Hauptmotor ist ausgefallen — mit einem letzten Not-Impuls schleuderst du 
 - **Trommelsand-Dünen**, **Gewürzfelder**, **Spice-Harvester** (oben bouncen, seitlich ausweichen!), **Coriolis-Jetstreams**, **Fremen-Klopfer** (lockt Würmer direkt in die Landezone), **Spice-Geysire**, **Carryalls**, **Impuls-Minen**, **Holtzman-Schilde**, **Treibsand-Senken**, **Harkonnen-Drohnen** & **Basalt-Felsnadeln**
 - **Seltene Sandwürmer in 4 Größen** (*Jungwurm*, *Sandwurm*, *Großer Shai-Hulud* & der legendäre, bildschirmfüllende *Der Alte Mann*)
 - **4 Biome** (*Erg von Arrakeen → Gewürzbecken → Schildwall-Schluchten → Die Tiefe Wüste*)
+- **Solari (◉), Flug-Missionen, Karten-Packs & 8 Thopter-Skins:** Verdiene Solari unabhängig von Spice (Meilensteine, Würmer, Harvester, Sturzflüge, Takt-Impuls & Missionen), öffne 3 Pack-Stufen mit 3D-Karten-Flip und sammle 8 einzigartige Ornithopter-Skins inklusive glänzender **★ FOIL**-Upgrades!
 - **Thopter-Werkstatt** (5 aufrüstbare Systeme) & **Arrakis-Kodex (16 Einträge)** mit `localStorage`-Speicherung
-- **Prozeduraler Web-Audio-Sound** (Wind, Sandrutschen, Sturm-Grollen, Wurm-Gebrüll, Spice-Chimes)
+- **Prozeduraler Web-Audio-Sound** (Wind, Sandrutschen, Sturm-Grollen, Wurm-Gebrüll, Spice- & Solari-Chimes, Pack-Openings)
 
 ## Steuerung
 | Taste / Aktion | Effekt |
@@ -24,6 +25,7 @@ Dein Hauptmotor ist ausgefallen — mit einem letzten Not-Impuls schleuderst du 
 | `Rechtsklick` / `↓` / `S` / `Shift` | **Sturzflug** (Nase neigen → Turbo auf Bergab-Hängen!) |
 | `R` | Schnell-Neustart |
 | `M` | Ton an / aus |
+| `P` | Packs & Skins (Hangar) öffnen |
 | `U` | Werkstatt öffnen (am Start) |
 | `K` | Arrakis-Kodex öffnen |
 | `ESC` | Von Schubkraft zurück zur Winkeleinstellung / Modal schließen |

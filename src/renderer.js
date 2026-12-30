@@ -1242,6 +1242,8 @@
       ctx.translate(p.x, p.y);
       ctx.rotate(p.angle);
 
+      const skin = game.getEquippedSkin ? game.getEquippedSkin() : window.TG.SKINS[0];
+      const isFoil = game.isSkinFoil ? game.isSkinFoil(skin.id) : false;
       const speed = Math.hypot(p.vx, p.vy);
       const diveFold = p.diveLerp || 0;
       const wingFreq = p.flapAnim > 0 ? 52 : p.onGround ? 10 : Math.min(38, 18 + speed * 0.018);
@@ -1264,146 +1266,16 @@
         ctx.restore();
       }
 
-      // Launch / boost thruster flame
-      if (game.state === 'launching' || game.launchFlameTimer > 0) {
-        const fl = 28 + Math.random() * 24;
-        const fg = ctx.createLinearGradient(-16, 0, -16 - fl, 0);
-        fg.addColorStop(0, '#fef9c3');
-        fg.addColorStop(0.4, '#f59e0b');
-        fg.addColorStop(1, 'rgba(239, 68, 68, 0)');
-        ctx.fillStyle = fg;
-        ctx.beginPath();
-        ctx.moveTo(-16, -6);
-        ctx.lineTo(-16 - fl, 0);
-        ctx.lineTo(-16, 6);
-        ctx.closePath();
-        ctx.fill();
-      }
-
-      // Spice trance trail glow
-      if (game.spiceTranceTimer > 0) {
-        ctx.shadowColor = '#c084fc';
-        ctx.shadowBlur = 22;
-      }
-
-      // Back pair of articulated dragonfly wings (veined translucent blades)
-      ctx.save();
-      ctx.translate(-3, -4);
-      ctx.rotate(-0.6 + w2 * 0.7 + diveFold * 0.52);
-      ctx.fillStyle = 'rgba(235, 224, 198, 0.34)';
-      ctx.strokeStyle = 'rgba(214, 198, 165, 0.78)';
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.ellipse(-20, -4, 24, 5.2, -0.15, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.strokeStyle = 'rgba(214, 198, 165, 0.42)';
-      ctx.lineWidth = 0.8;
-      ctx.beginPath();
-      ctx.moveTo(-2, -1);
-      ctx.lineTo(-42, -7);
-      ctx.stroke();
-      ctx.restore();
-
-      // Tail boom with small stabilizer fin
-      ctx.fillStyle = '#574c42';
-      ctx.strokeStyle = '#29221c';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(-10, -3);
-      ctx.lineTo(-34, -1);
-      ctx.lineTo(-40, -9);
-      ctx.lineTo(-32, 3);
-      ctx.lineTo(-10, 4);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      // Sleek armored fuselage (NO landing skids — slides directly on its polished belly!)
-      const bodyGrad = ctx.createLinearGradient(0, -10, 0, 10);
-      bodyGrad.addColorStop(0, '#cfc0aa');
-      bodyGrad.addColorStop(0.5, '#7c6e5e');
-      bodyGrad.addColorStop(1, '#3c332b');
-      ctx.fillStyle = bodyGrad;
-      ctx.beginPath();
-      ctx.moveTo(-16, -2);
-      ctx.quadraticCurveTo(-4, -12, 14, -6);
-      ctx.lineTo(28, 1);
-      ctx.quadraticCurveTo(16, 10, -12, 8);
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = '#1f1914';
-      ctx.lineWidth = 1.6;
-      ctx.stroke();
-
-      // Polished bronze-copper belly-slide plate with warm friction glow when sliding
-      ctx.save();
-      if (p.onGround && speed > 140) {
-        ctx.shadowColor = '#fbbf24';
-        ctx.shadowBlur = 12;
-      }
-      ctx.strokeStyle = p.onGround && speed > 140 ? '#fde047' : '#d99b52';
-      ctx.lineWidth = 3.2;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(-11, 7.5);
-      ctx.quadraticCurveTo(6, 10.5, 25, 2.5);
-      ctx.stroke();
-      ctx.restore();
-
-      // Riveted fuselage seam detail
-      ctx.strokeStyle = 'rgba(30, 20, 12, 0.45)';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(-4, -8);
-      ctx.lineTo(-2, 7);
-      ctx.moveTo(6, -6);
-      ctx.lineTo(7, 8);
-      ctx.stroke();
-
-      // Glowing amber-tinted glass cockpit canopy
-      const canopyGrad = ctx.createLinearGradient(4, -9, 20, 2);
-      canopyGrad.addColorStop(0, '#fef08a');
-      canopyGrad.addColorStop(0.45, '#f59e0b');
-      canopyGrad.addColorStop(1, '#7c2d12');
-      ctx.fillStyle = canopyGrad;
-      ctx.beginPath();
-      ctx.moveTo(2, -7);
-      ctx.quadraticCurveTo(14, -7, 23, 0);
-      ctx.lineTo(8, 2);
-      ctx.closePath();
-      ctx.fill();
-
-      // Tiny playful pilot helmet silhouette & amber goggles inside cockpit
-      ctx.fillStyle = '#291c12';
-      ctx.beginPath();
-      ctx.arc(10, -3.5, 3.2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#38bdf8';
-      ctx.fillRect(11.5, -4.6, 2.6, 1.8);
-
-      // Front pair of articulating dragonfly wings (veined)
-      ctx.save();
-      ctx.translate(2, -5);
-      ctx.rotate(-0.45 + w1 * 0.8 + diveFold * 0.5);
-      ctx.fillStyle = 'rgba(255, 240, 205, 0.46)';
-      ctx.strokeStyle = 'rgba(253, 230, 138, 0.92)';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.ellipse(-18, -5, 29, 6.2, -0.1, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.strokeStyle = 'rgba(253, 230, 138, 0.5)';
-      ctx.lineWidth = 0.9;
-      ctx.beginPath();
-      ctx.moveTo(2, -2);
-      ctx.lineTo(-44, -8);
-      ctx.moveTo(-12, -1);
-      ctx.lineTo(-16, -9);
-      ctx.moveTo(-26, -3);
-      ctx.lineTo(-29, -9);
-      ctx.stroke();
-      ctx.restore();
+      Renderer.drawThopterBody(ctx, skin, {
+        time,
+        w1,
+        w2,
+        diveFold,
+        isFoil,
+        showFlame: game.state === 'launching' || game.launchFlameTimer > 0,
+        bellyHot: p.onGround && speed > 140,
+        spiceTrance: game.spiceTranceTimer > 0
+      });
 
       // Holtzman Shield bubble if active
       if (game.shieldCharges > 0 && game.state !== 'crashed') {
@@ -1435,6 +1307,276 @@
       }
 
       ctx.restore();
+    }
+
+    static drawThopterBody(ctx, skin, state = {}) {
+      const pal = (skin && skin.palette) || window.TG.SKINS[0].palette;
+      const time = state.time || 0;
+      const w1 = state.w1 !== undefined ? state.w1 : 0.28;
+      const w2 = state.w2 !== undefined ? state.w2 : -0.18;
+      const diveFold = state.diveFold || 0;
+      const isFoil = Boolean(state.isFoil);
+
+      // Launch / boost thruster flame
+      if (state.showFlame) {
+        const fl = 28 + Math.random() * 24;
+        const fg = ctx.createLinearGradient(-16, 0, -16 - fl, 0);
+        fg.addColorStop(0, pal.flameStops[0]);
+        fg.addColorStop(0.4, pal.flameStops[1]);
+        fg.addColorStop(1, pal.flameStops[2]);
+        ctx.fillStyle = fg;
+        ctx.beginPath();
+        ctx.moveTo(-16, -6);
+        ctx.lineTo(-16 - fl, 0);
+        ctx.lineTo(-16, 6);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Optional subtle skin aura or Foil / Spice trance glow
+      if (state.spiceTrance) {
+        ctx.shadowColor = '#c084fc';
+        ctx.shadowBlur = 22;
+      } else if (isFoil) {
+        ctx.shadowColor = '#fde047';
+        ctx.shadowBlur = 16;
+      } else if (pal.accentGlow) {
+        ctx.shadowColor = pal.accentGlow;
+        ctx.shadowBlur = 14;
+      }
+
+      // Back pair of articulated dragonfly wings (veined translucent blades)
+      ctx.save();
+      ctx.translate(-3, -4);
+      ctx.rotate(-0.6 + w2 * 0.7 + diveFold * 0.52);
+      ctx.fillStyle = pal.backWingFill;
+      ctx.strokeStyle = pal.backWingStroke;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.ellipse(-20, -4, 24, 5.2, -0.15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = pal.backWingVein;
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.moveTo(-2, -1);
+      ctx.lineTo(-42, -7);
+      ctx.stroke();
+      ctx.restore();
+
+      // Tail boom with small stabilizer fin
+      ctx.fillStyle = pal.tailFill;
+      ctx.strokeStyle = pal.tailStroke;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(-10, -3);
+      ctx.lineTo(-34, -1);
+      ctx.lineTo(-40, -9);
+      ctx.lineTo(-32, 3);
+      ctx.lineTo(-10, 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Sleek armored fuselage (slides directly on its polished belly!)
+      const bodyGrad = ctx.createLinearGradient(0, -10, 0, 10);
+      bodyGrad.addColorStop(0, pal.hullStops[0]);
+      bodyGrad.addColorStop(0.5, pal.hullStops[1]);
+      bodyGrad.addColorStop(1, pal.hullStops[2]);
+      ctx.fillStyle = bodyGrad;
+      ctx.beginPath();
+      ctx.moveTo(-16, -2);
+      ctx.quadraticCurveTo(-4, -12, 14, -6);
+      ctx.lineTo(28, 1);
+      ctx.quadraticCurveTo(16, 10, -12, 8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = pal.hullStroke;
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      // Foil animated sheen across the hull
+      if (isFoil) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(-16, -2);
+        ctx.quadraticCurveTo(-4, -12, 14, -6);
+        ctx.lineTo(28, 1);
+        ctx.quadraticCurveTo(16, 10, -12, 8);
+        ctx.closePath();
+        ctx.clip();
+        const shimmerX = ((time * 42) % 90) - 45;
+        const sg = ctx.createLinearGradient(shimmerX - 10, -12, shimmerX + 10, 12);
+        sg.addColorStop(0, 'rgba(255,255,255,0)');
+        sg.addColorStop(0.5, 'rgba(254, 249, 195, 0.55)');
+        sg.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = sg;
+        ctx.fillRect(-20, -14, 52, 28);
+        ctx.restore();
+      }
+
+      // Polished belly-slide plate with warm friction glow when sliding
+      ctx.save();
+      if (state.bellyHot) {
+        ctx.shadowColor = pal.bellyGlow;
+        ctx.shadowBlur = 12;
+      }
+      ctx.strokeStyle = state.bellyHot ? pal.bellyHot : pal.bellyColor;
+      ctx.lineWidth = 3.2;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-11, 7.5);
+      ctx.quadraticCurveTo(6, 10.5, 25, 2.5);
+      ctx.stroke();
+      ctx.restore();
+
+      // Riveted fuselage seam detail
+      ctx.strokeStyle = 'rgba(30, 20, 12, 0.45)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(-4, -8);
+      ctx.lineTo(-2, 7);
+      ctx.moveTo(6, -6);
+      ctx.lineTo(7, 8);
+      ctx.stroke();
+
+      // Glowing glass cockpit canopy
+      const canopyGrad = ctx.createLinearGradient(4, -9, 20, 2);
+      canopyGrad.addColorStop(0, pal.canopyStops[0]);
+      canopyGrad.addColorStop(0.45, pal.canopyStops[1]);
+      canopyGrad.addColorStop(1, pal.canopyStops[2]);
+      ctx.fillStyle = canopyGrad;
+      ctx.beginPath();
+      ctx.moveTo(2, -7);
+      ctx.quadraticCurveTo(14, -7, 23, 0);
+      ctx.lineTo(8, 2);
+      ctx.closePath();
+      ctx.fill();
+
+      // Tiny pilot helmet silhouette & goggles inside cockpit
+      ctx.fillStyle = pal.helmetColor;
+      ctx.beginPath();
+      ctx.arc(10, -3.5, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = pal.gogglesColor;
+      ctx.fillRect(11.5, -4.6, 2.6, 1.8);
+
+      // Front pair of articulating dragonfly wings (veined)
+      ctx.save();
+      ctx.translate(2, -5);
+      ctx.rotate(-0.45 + w1 * 0.8 + diveFold * 0.5);
+      ctx.fillStyle = pal.frontWingFill;
+      ctx.strokeStyle = pal.frontWingStroke;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.ellipse(-18, -5, 29, 6.2, -0.1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = pal.frontWingVein;
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.moveTo(2, -2);
+      ctx.lineTo(-44, -8);
+      ctx.moveTo(-12, -1);
+      ctx.lineTo(-16, -9);
+      ctx.moveTo(-26, -3);
+      ctx.lineTo(-29, -9);
+      ctx.stroke();
+      ctx.restore();
+
+      // Small golden star glint on Foil skins
+      if (isFoil) {
+        ctx.save();
+        ctx.shadowColor = '#fef08a';
+        ctx.shadowBlur = 8;
+        ctx.fillStyle = '#fef9c3';
+        const gx = 18;
+        const gy = -8;
+        const s = 3.6 + Math.sin(time * 6) * 0.8;
+        ctx.beginPath();
+        ctx.moveTo(gx, gy - s);
+        ctx.lineTo(gx + s * 0.35, gy - s * 0.35);
+        ctx.lineTo(gx + s, gy);
+        ctx.lineTo(gx + s * 0.35, gy + s * 0.35);
+        ctx.lineTo(gx, gy + s);
+        ctx.lineTo(gx - s * 0.35, gy + s * 0.35);
+        ctx.lineTo(gx - s, gy);
+        ctx.lineTo(gx - s * 0.35, gy - s * 0.35);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    static drawSkinPreview(canvas, skin, isFoil = false, locked = false) {
+      if (!canvas) return;
+      const w = 240;
+      const h = 120;
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+
+      const rarities = window.TG.SKIN_RARITIES || {};
+      const rInfo = rarities[skin && skin.rarity] || { color: '#e8a849' };
+
+      // Stylized Arrakis dusk backdrop tinted subtly by rarity
+      const sky = ctx.createLinearGradient(0, 0, 0, h);
+      if (locked) {
+        sky.addColorStop(0, '#17110d');
+        sky.addColorStop(1, '#261a14');
+      } else {
+        sky.addColorStop(0, '#1a110d');
+        sky.addColorStop(0.55, '#3b2113');
+        sky.addColorStop(1, '#1d120a');
+      }
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, w, h);
+
+      // Soft radial glow behind the Thopter
+      const glow = ctx.createRadialGradient(w * 0.52, h * 0.48, 8, w * 0.52, h * 0.48, 88);
+      glow.addColorStop(0, locked ? 'rgba(255,255,255,0.06)' : `${rInfo.color}38`);
+      glow.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, w, h);
+
+      // Subtle dune ridge silhouette
+      ctx.fillStyle = locked ? '#120c08' : '#2a180d';
+      ctx.beginPath();
+      ctx.moveTo(0, h);
+      ctx.lineTo(0, h * 0.8);
+      ctx.quadraticCurveTo(w * 0.3, h * 0.68, w * 0.62, h * 0.82);
+      ctx.quadraticCurveTo(w * 0.85, h * 0.9, w, h * 0.78);
+      ctx.lineTo(w, h);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.save();
+      ctx.translate(w * 0.55, h * 0.49);
+      ctx.rotate(-0.14);
+      ctx.scale(1.85, 1.85);
+      if (locked) {
+        ctx.filter = 'brightness(0.18) contrast(1.4)';
+      }
+      Renderer.drawThopterBody(ctx, skin, {
+        time: 0.6,
+        w1: 0.3,
+        w2: -0.2,
+        diveFold: 0,
+        isFoil: !locked && isFoil,
+        showFlame: !locked,
+        bellyHot: false,
+        spiceTrance: false
+      });
+      ctx.restore();
+
+      if (locked) {
+        ctx.fillStyle = 'rgba(246, 227, 197, 0.78)';
+        ctx.font = '900 30px "Segoe UI", system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('?', w * 0.5, h * 0.5);
+      }
     }
 
     _drawAimGauge(ctx, game, time) {

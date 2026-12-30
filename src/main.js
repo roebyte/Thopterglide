@@ -1,5 +1,5 @@
 (function () {
-  const { CONFIG, UPGRADES, CODEX, getUpgradeCost, Game, Renderer, Audio } = window.TG;
+  const { CONFIG, UPGRADES, CODEX, SKIN_RARITIES, SKINS, PACKS, MISSION_TEMPLATES, getUpgradeCost, Game, Renderer, Audio } = window.TG;
 
   const canvas = document.getElementById('game-canvas');
   const renderer = new Renderer(canvas);
@@ -10,6 +10,7 @@
   const elBest = document.getElementById('hud-best');
   const elSpeed = document.getElementById('hud-speed');
   const elSpice = document.getElementById('hud-spice');
+  const elSolari = document.getElementById('hud-solari');
   const elComboWrap = document.getElementById('hud-combo-wrap');
   const elCombo = document.getElementById('hud-combo');
   const elFlaps = document.getElementById('hud-flaps');
@@ -58,6 +59,9 @@
   const elBtnMute = document.getElementById('btn-mute');
   const elBtnFullscreen = document.getElementById('btn-fullscreen');
   const elBtnRestartHud = document.getElementById('btn-restart-hud');
+  const elBtnOpenHangar = document.getElementById('btn-open-hangar');
+  const elBadgePackAvail = document.getElementById('badge-pack-avail');
+  const elSkinCounter = document.getElementById('skin-counter');
   const elBtnOpenWorkshop = document.getElementById('btn-open-workshop');
   const elBadgeUpgradeAvail = document.getElementById('badge-upgrade-avail');
   const elBtnOpenCodex = document.getElementById('btn-open-codex');
@@ -71,12 +75,35 @@
   const elSumBest = document.getElementById('sum-best');
   const elSumSpeed = document.getElementById('sum-speed');
   const elSumCombo = document.getElementById('sum-combo');
-  const elSumHits = document.getElementById('sum-hits');
   const elSumSpiceRun = document.getElementById('sum-spice-run');
+  const elSumSolariRun = document.getElementById('sum-solari-run');
+  const elSumMissions = document.getElementById('summary-missions');
   const elSumWallet = document.getElementById('sum-wallet');
   const elSumUpgrades = document.getElementById('summary-upgrades');
   const elBtnPlayAgain = document.getElementById('btn-play-again');
+  const elBtnSummaryHangar = document.getElementById('btn-summary-hangar');
+  const elBadgeSummaryPack = document.getElementById('badge-summary-pack');
   const elBtnSummaryCodex = document.getElementById('btn-summary-codex');
+
+  const elHangarModal = document.getElementById('hangar-modal');
+  const elHangarWallet = document.getElementById('hangar-wallet');
+  const elHangarSkinCount = document.getElementById('hangar-skin-count');
+  const elHangarTabs = Array.from(document.querySelectorAll('.hangar-tab'));
+  const elHangarTabPacks = document.getElementById('hangar-tab-packs');
+  const elHangarTabSkins = document.getElementById('hangar-tab-skins');
+  const elHangarTabMissions = document.getElementById('hangar-tab-missions');
+  const elPacksView = document.getElementById('packs-view');
+  const elPacksGrid = document.getElementById('packs-grid');
+  const elPackRevealStage = document.getElementById('pack-reveal-stage');
+  const elRevealTitle = document.getElementById('reveal-title');
+  const elRevealSub = document.getElementById('reveal-sub');
+  const elRevealCardsRow = document.getElementById('reveal-cards-row');
+  const elRevealSummary = document.getElementById('reveal-summary');
+  const elBtnRevealBack = document.getElementById('btn-reveal-back');
+  const elBtnRevealAgain = document.getElementById('btn-reveal-again');
+  const elSkinsGrid = document.getElementById('skins-grid');
+  const elMissionsList = document.getElementById('missions-list');
+  const elBtnCloseHangar = document.getElementById('btn-close-hangar');
 
   const elWorkshopModal = document.getElementById('workshop-modal');
   const elWorkshopWallet = document.getElementById('workshop-wallet');
@@ -89,8 +116,12 @@
   const elCodexGrid = document.getElementById('codex-grid');
   const elBtnCloseCodex = document.getElementById('btn-close-codex');
 
+  let lastOpenedPackId = 'sietch';
+  let flipTimers = [];
+
   let anyModalOpen = () =>
     !elSummaryModal.classList.contains('hidden') ||
+    !elHangarModal.classList.contains('hidden') ||
     !elWorkshopModal.classList.contains('hidden') ||
     !elCodexModal.classList.contains('hidden');
 
@@ -99,6 +130,11 @@
       const lv = game.getUpgradeLevel(u.id);
       return lv < u.maxLevel && game.save.spice >= getUpgradeCost(u.id, lv);
     });
+  }
+
+  function hasAffordablePack(game) {
+    const cheapest = Math.min(...PACKS.map((p) => p.cost));
+    return (game.save.solari || 0) >= cheapest;
   }
 
   function renderUpgradeCards(container, game) {
@@ -173,6 +209,275 @@
       `;
       elCodexGrid.appendChild(item);
     });
+  }
+
+  function clearFlipTimers() {
+    flipTimers.forEach((id) => clearTimeout(id));
+    flipTimers = [];
+  }
+
+  function switchHangarTab(tabName) {
+    elHangarTabs.forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.tab === tabName);
+    });
+    elHangarTabPacks.classList.toggle('hidden', tabName !== 'packs');
+    elHangarTabSkins.classList.toggle('hidden', tabName !== 'skins');
+    elHangarTabMissions.classList.toggle('hidden', tabName !== 'missions');
+    if (game) {
+      if (tabName === 'packs') renderPacks(game);
+      if (tabName === 'skins') renderSkins(game);
+      if (tabName === 'missions') renderMissions(game);
+    }
+  }
+
+  function renderPacks(game) {
+    elPacksGrid.innerHTML = '';
+    const solari = game.save.solari || 0;
+    PACKS.forEach((pack) => {
+      const canBuy = solari >= pack.cost;
+      const card = document.createElement('div');
+      card.className = 'pack-card' + (canBuy ? ' affordable' : '');
+      card.style.setProperty('--pack-accent', pack.accent);
+      const odds = pack.odds || {};
+      card.innerHTML = `
+        <div>
+          <div class="pack-icon-wrap">${pack.icon}</div>
+          <div class="pack-name">${pack.name}</div>
+          <div class="pack-tagline">${pack.tagline}</div>
+          <div class="pack-odds">
+            <span class="odds-chip">Gew. ${Math.round((odds.common || 0) * 100)}%</span>
+            <span class="odds-chip rare">Selten ${Math.round((odds.rare || 0) * 100)}%</span>
+            <span class="odds-chip epic">Episch ${Math.round((odds.epic || 0) * 100)}%</span>
+            <span class="odds-chip legendary">Leg. ${Math.round((odds.legendary || 0) * 100)}%</span>
+          </div>
+        </div>
+        <button class="pack-buy-btn" type="button" ${canBuy ? '' : 'disabled'}>
+          ${canBuy ? `ÖFFNEN • ◉ ${pack.cost}` : `BENÖTIGT ◉ ${pack.cost}`}
+        </button>
+      `;
+      const btn = card.querySelector('.pack-buy-btn');
+      btn.addEventListener('click', () => {
+        Audio.unlock();
+        const result = game.openPack(pack.id);
+        if (result) {
+          lastOpenedPackId = pack.id;
+          showPackReveal(result, game);
+        }
+      });
+      elPacksGrid.appendChild(card);
+    });
+  }
+
+  function showPackReveal(result, game) {
+    clearFlipTimers();
+    elPacksView.classList.add('hidden');
+    elPackRevealStage.classList.remove('hidden');
+    elRevealTitle.textContent = `${result.pack.icon} ${result.pack.name} geöffnet!`;
+    elRevealSub.textContent = 'Tippe auf eine Karte, um sie sofort umzudrehen.';
+    elRevealCardsRow.innerHTML = '';
+    elRevealSummary.classList.add('hidden');
+
+    const canBuyAgain = (game.save.solari || 0) >= result.pack.cost;
+    elBtnRevealAgain.disabled = !canBuyAgain;
+    elBtnRevealAgain.textContent = canBuyAgain
+      ? `Nochmal öffnen (◉ ${result.pack.cost})`
+      : `Zu wenig Solari (◉ ${result.pack.cost})`;
+
+    const updateEquipButtons = () => {
+      elRevealCardsRow.querySelectorAll('.reveal-equip-btn').forEach((btn) => {
+        const sid = btn.dataset.skinId;
+        const equipped = game.save.equippedSkin === sid;
+        btn.classList.toggle('equipped', equipped);
+        btn.textContent = equipped ? '✓ AUSGERÜSTET' : 'AUSRÜSTEN';
+        btn.disabled = equipped;
+      });
+    };
+
+    const cardEls = [];
+    result.cards.forEach((c, idx) => {
+      const wrap = document.createElement('div');
+      wrap.className = 'flip-card';
+
+      const statusLabel =
+        c.status === 'new'
+          ? 'NEU!'
+          : c.status === 'foil'
+            ? `★ FOIL! +${c.refund} ◉`
+            : `DUPLIKAT +${c.refund} ◉`;
+      const isEquipped = game.save.equippedSkin === c.skin.id;
+
+      wrap.innerHTML = `
+        <div class="flip-card-inner">
+          <div class="flip-card-face flip-card-back">
+            <div class="flip-card-back-emblem">${result.pack.icon}</div>
+            <div class="flip-card-back-label">THOPTER</div>
+          </div>
+          <div class="flip-card-face flip-card-front rarity-${c.skin.rarity}${c.isFoil ? ' is-foil' : ''}">
+            <span class="card-status-badge ${c.status}">${statusLabel}</span>
+            <canvas class="reveal-skin-canvas"></canvas>
+            <div>
+              <div class="reveal-skin-name">${c.skin.name}</div>
+              <div class="reveal-skin-meta">
+                <span style="color:${c.rarityInfo.color}">${c.rarityInfo.label}</span>
+                <span>${c.skin.house}</span>
+              </div>
+            </div>
+            <button class="reveal-equip-btn${isEquipped ? ' equipped' : ''}" type="button" data-skin-id="${c.skin.id}" ${isEquipped ? 'disabled' : ''}>
+              ${isEquipped ? '✓ AUSGERÜSTET' : 'AUSRÜSTEN'}
+            </button>
+          </div>
+        </div>
+      `;
+
+      const previewCanvas = wrap.querySelector('.reveal-skin-canvas');
+      Renderer.drawSkinPreview(previewCanvas, c.skin, c.isFoil, false);
+
+      const equipBtn = wrap.querySelector('.reveal-equip-btn');
+      equipBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (game.equipSkin(c.skin.id)) {
+          updateEquipButtons();
+          renderSkins(game);
+        }
+      });
+
+      const flipCard = () => {
+        if (!wrap.classList.contains('flipped')) {
+          wrap.classList.add('flipped');
+          Audio.playCardFlip();
+        }
+      };
+      wrap.addEventListener('click', flipCard);
+      elRevealCardsRow.appendChild(wrap);
+      cardEls.push(flipCard);
+
+      const tId = setTimeout(flipCard, 240 + idx * 320);
+      flipTimers.push(tId);
+    });
+
+    const newCount = result.cards.filter((c) => c.status === 'new').length;
+    const foilCount = result.cards.filter((c) => c.status === 'foil').length;
+    const parts = [];
+    if (newCount > 0) parts.push(`${newCount}× neu freigeschaltet`);
+    if (foilCount > 0) parts.push(`${foilCount}× Foil-Upgrade`);
+    if (result.totalRefund > 0) parts.push(`+◉ ${result.totalRefund} erstattet`);
+    if (parts.length > 0) {
+      elRevealSummary.textContent = parts.join(' • ');
+      elRevealSummary.classList.remove('hidden');
+    }
+
+    renderPacks(game);
+    renderSkins(game);
+  }
+
+  function renderSkins(game) {
+    elSkinsGrid.innerHTML = '';
+    const ownedSet = new Set(game.save.ownedSkins || ['classic']);
+    const countText = `${ownedSet.size}/${SKINS.length}`;
+    if (elSkinCounter) elSkinCounter.textContent = countText;
+    if (elHangarSkinCount) elHangarSkinCount.textContent = countText;
+
+    SKINS.forEach((skin) => {
+      const owned = ownedSet.has(skin.id);
+      const isFoil = owned && game.isSkinFoil(skin.id);
+      const equipped = owned && game.save.equippedSkin === skin.id;
+      const rInfo = SKIN_RARITIES[skin.rarity] || SKIN_RARITIES.common;
+
+      const card = document.createElement('div');
+      card.className =
+        'skin-card rarity-' + skin.rarity + (owned ? ' owned' : ' locked') + (isFoil ? ' is-foil' : '') + (equipped ? ' equipped' : '');
+
+      card.innerHTML = `
+        <div>
+          <canvas class="skin-preview-canvas"></canvas>
+          <div class="skin-card-head" style="margin-top:6px;">
+            <span class="rarity-pill" style="color:${rInfo.color}">${rInfo.label}</span>
+            ${isFoil ? '<span class="foil-badge">★ FOIL</span>' : ''}
+          </div>
+          <div class="skin-name">${owned ? skin.name : 'Unbekannter Skin'}</div>
+          <div class="skin-house">${owned ? skin.house : 'Aus Karten-Packs'}</div>
+          <div class="skin-desc">${owned ? skin.desc : 'Öffne Packs im Hangar, um diesen Ornithopter-Skin zu entdecken.'}</div>
+        </div>
+        <button class="skin-equip-btn${equipped ? ' equipped' : ''}" type="button" ${!owned || equipped ? 'disabled' : ''}>
+          ${equipped ? '✓ AKTIV' : owned ? 'AUSRÜSTEN' : '🔒 IN PACKS'}
+        </button>
+      `;
+
+      const preview = card.querySelector('.skin-preview-canvas');
+      Renderer.drawSkinPreview(preview, skin, isFoil, !owned);
+
+      if (owned && !equipped) {
+        card.querySelector('.skin-equip-btn').addEventListener('click', () => {
+          if (game.equipSkin(skin.id)) {
+            renderSkins(game);
+          }
+        });
+      }
+      elSkinsGrid.appendChild(card);
+    });
+  }
+
+  function renderMissions(game) {
+    elMissionsList.innerHTML = '';
+    const missions = Array.isArray(game.save.missions) ? game.save.missions : [];
+    missions.forEach((m) => {
+      const tpl = MISSION_TEMPLATES.find((t) => t.id === m.id);
+      if (!tpl) return;
+      const pct = Math.max(0, Math.min(100, Math.round((m.progress / tpl.target) * 100)));
+      const unit = tpl.unit ? ` ${tpl.unit}` : '';
+      const card = document.createElement('div');
+      card.className = 'mission-card' + (m.completed ? ' done' : '');
+      card.innerHTML = `
+        <div class="mission-row">
+          <span class="mission-title">${tpl.icon} ${tpl.label}</span>
+          <span class="mission-reward-pill">${m.completed ? '✓ ' : '+'}◉ ${tpl.reward}</span>
+        </div>
+        <div class="mission-progress-track">
+          <div class="mission-progress-fill" style="width:${pct}%"></div>
+        </div>
+        <div class="mission-meta">
+          <span>${m.completed ? 'Erledigt! Nächster Flug bringt eine neue Mission.' : 'In einem einzelnen Flug abschließen'}</span>
+          <strong>${Math.min(tpl.target, m.progress)} / ${tpl.target}${unit}</strong>
+        </div>
+      `;
+      elMissionsList.appendChild(card);
+    });
+  }
+
+  function renderSummaryMissions(game) {
+    if (!elSumMissions) return;
+    elSumMissions.innerHTML = '';
+    const missions = Array.isArray(game.save.missions) ? game.save.missions : [];
+    missions.forEach((m) => {
+      const tpl = MISSION_TEMPLATES.find((t) => t.id === m.id);
+      if (!tpl) return;
+      const pct = Math.max(0, Math.min(100, Math.round((m.progress / tpl.target) * 100)));
+      const chip = document.createElement('div');
+      chip.className = 'sum-mission-chip' + (m.completed ? ' done' : '');
+      chip.innerHTML = `
+        <div class="sum-mission-top">
+          <span>${tpl.icon} ${tpl.shortLabel}</span>
+          <span class="sum-mission-reward">${m.completed ? '✓ ' : ''}◉${tpl.reward}</span>
+        </div>
+        <div class="sum-mission-bar"><div class="sum-mission-fill" style="width:${pct}%"></div></div>
+      `;
+      elSumMissions.appendChild(chip);
+    });
+  }
+
+  function openHangar(tab = 'packs') {
+    clearFlipTimers();
+    elPacksView.classList.remove('hidden');
+    elPackRevealStage.classList.add('hidden');
+    switchHangarTab(tab);
+    elHangarModal.classList.remove('hidden');
+    updateUI('modal');
+  }
+
+  function closeHangar() {
+    clearFlipTimers();
+    elHangarModal.classList.add('hidden');
+    updateUI('modal');
   }
 
   let isTouch =
@@ -292,8 +597,10 @@
     elBest.textContent = `${Math.round(bestShown)} m`;
     elSpeed.textContent = `${spdKmh} km/h`;
     elSpice.textContent = `✦ ${game.save.spice}`;
+    if (elSolari) elSolari.textContent = `◉ ${game.save.solari || 0}`;
     elSumWallet.textContent = `✦ ${game.save.spice}`;
     elWorkshopWallet.textContent = `✦ ${game.save.spice}`;
+    if (elHangarWallet) elHangarWallet.textContent = `◉ ${game.save.solari || 0}`;
 
     // Combo
     if (game.combo > 1 && game.state !== 'summary') {
@@ -425,7 +732,13 @@
       elBtnAimBack.classList.add('hidden');
     }
 
-    // Upgrade indicator badge & codex counter
+    // Upgrade & Pack indicator badges + counters
+    const packAvail = hasAffordablePack(game);
+    const ownedSkinCount = Array.isArray(game.save.ownedSkins) ? game.save.ownedSkins.length : 1;
+    if (elBadgePackAvail) elBadgePackAvail.classList.toggle('hidden', !packAvail);
+    if (elBadgeSummaryPack) elBadgeSummaryPack.classList.toggle('hidden', !packAvail);
+    if (elSkinCounter) elSkinCounter.textContent = `${ownedSkinCount}/${SKINS.length}`;
+    if (elHangarSkinCount) elHangarSkinCount.textContent = `${ownedSkinCount}/${SKINS.length}`;
     elBadgeUpgradeAvail.classList.toggle('hidden', !hasAffordableUpgrade(game));
     elCodexCounter.textContent = `${game.save.codex.length}/${CODEX.length}`;
 
@@ -444,8 +757,9 @@
       elSumBest.textContent = `${Math.round(game.save.bestDistance)} m`;
       elSumSpeed.textContent = `${Math.round(game.maxSpeedKmh)} km/h`;
       elSumCombo.textContent = `x${game.bestCombo}`;
-      elSumHits.textContent = String(game.interactionsHit);
       elSumSpiceRun.textContent = `+${game.spiceThisRun} ✦`;
+      if (elSumSolariRun) elSumSolariRun.textContent = `+${game.solariThisRun || 0} ◉`;
+      renderSummaryMissions(game);
       renderUpgradeCards(elSumUpgrades, game);
       elSummaryModal.classList.remove('hidden');
       elTouchControls.classList.add('hidden');
@@ -453,6 +767,9 @@
       elSummaryModal.classList.add('hidden');
       renderUpgradeCards(elWorkshopUpgrades, game);
       renderCodex(game);
+      renderPacks(game);
+      renderSkins(game);
+      renderMissions(game);
     }
   }
 
@@ -686,6 +1003,8 @@
       if (!elCodexModal.classList.contains('hidden')) {
         elCodexModal.classList.add('hidden');
         updateUI('modal');
+      } else if (!elHangarModal.classList.contains('hidden')) {
+        closeHangar();
       } else if (!elWorkshopModal.classList.contains('hidden')) {
         elWorkshopModal.classList.add('hidden');
         updateUI('modal');
@@ -695,6 +1014,7 @@
     } else if (e.code === 'KeyR') {
       elWorkshopModal.classList.add('hidden');
       elCodexModal.classList.add('hidden');
+      closeHangar();
       clearAllDives();
       game.resetRun(true);
     } else if (e.code === 'KeyM') {
@@ -703,6 +1023,8 @@
       renderUpgradeCards(elWorkshopUpgrades, game);
       elWorkshopModal.classList.remove('hidden');
       updateUI('modal');
+    } else if (e.code === 'KeyP' && (game.state === 'ready' || game.state === 'summary' || game.state === 'aim_angle' || game.state === 'aim_power')) {
+      openHangar('packs');
     } else if (e.code === 'KeyK') {
       renderCodex(game);
       elCodexModal.classList.remove('hidden');
@@ -721,8 +1043,38 @@
   elBtnRestartHud.addEventListener('click', () => {
     elWorkshopModal.classList.add('hidden');
     elCodexModal.classList.add('hidden');
+    closeHangar();
     clearAllDives();
     game.resetRun(true);
+  });
+
+  // Hangar (Packs, Skins & Missions)
+  elBtnOpenHangar.addEventListener('click', () => openHangar('packs'));
+  elBtnSummaryHangar.addEventListener('click', () => openHangar('packs'));
+  elBtnCloseHangar.addEventListener('click', closeHangar);
+  elHangarModal.addEventListener('click', (e) => {
+    if (e.target === elHangarModal) closeHangar();
+  });
+  elHangarTabs.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      clearFlipTimers();
+      if (btn.dataset.tab === 'packs') {
+        elPacksView.classList.remove('hidden');
+        elPackRevealStage.classList.add('hidden');
+      }
+      switchHangarTab(btn.dataset.tab);
+    });
+  });
+  elBtnRevealBack.addEventListener('click', () => {
+    clearFlipTimers();
+    elPackRevealStage.classList.add('hidden');
+    elPacksView.classList.remove('hidden');
+    renderPacks(game);
+  });
+  elBtnRevealAgain.addEventListener('click', () => {
+    Audio.unlock();
+    const res = game.openPack(lastOpenedPackId);
+    if (res) showPackReveal(res, game);
   });
 
   elBtnOpenWorkshop.addEventListener('click', () => {
@@ -741,11 +1093,14 @@
     }
   });
   elBtnResetSave.addEventListener('click', () => {
-    if (window.confirm('Wirklich deinen gesamten Spielstand (Spice, Upgrades, Bestmarke & Kodex) zurücksetzen?')) {
+    if (window.confirm('Wirklich deinen gesamten Spielstand (Spice, Solari, Skins, Upgrades, Bestmarke & Kodex) zurücksetzen?')) {
       game.resetSave();
       renderUpgradeCards(elWorkshopUpgrades, game);
       renderUpgradeCards(elSumUpgrades, game);
       renderCodex(game);
+      renderPacks(game);
+      renderSkins(game);
+      renderMissions(game);
       updateUI('reset');
     }
   });

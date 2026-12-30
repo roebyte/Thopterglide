@@ -124,10 +124,54 @@
       this.activeCarryall = null;
       this.carryallTimer = 0;
 
+      // Rotate out any completed missions before starting a fresh run
+      let missionsChanged = false;
+      const keepMissions = [];
+      const excludeIds = [];
+      const keepStats = [];
+      if (Array.isArray(this.save.missions)) {
+        this.save.missions.forEach((m) => {
+          if (!m) return;
+          if (m.completed) {
+            excludeIds.push(m.id);
+            missionsChanged = true;
+          } else {
+            m.progress = 0;
+            keepMissions.push(m);
+            const tpl = window.TG.MISSION_TEMPLATES.find((t) => t.id === m.id);
+            if (tpl) keepStats.push(tpl.stat);
+            excludeIds.push(m.id);
+          }
+        });
+      }
+      if (keepMissions.length < 3) {
+        const fresh = window.TG.generateMissions(3 - keepMissions.length, excludeIds, keepStats);
+        fresh.forEach((fm) => keepMissions.push(fm));
+        missionsChanged = true;
+      }
+      if (missionsChanged) {
+        this.save.missions = keepMissions;
+        window.TG.persistSave(this.save);
+      }
+
       // Run stats
       this.distance = 0;
       this.maxSpeedKmh = 0;
       this.spiceThisRun = 0;
+      this.solariThisRun = 0;
+      this.nextSolariMilestone = 250;
+      this.completedMissionsThisRun = [];
+      this.runStats = {
+        distance: 0,
+        perfectDives: 0,
+        worms: 0,
+        harvesters: 0,
+        jetstreams: 0,
+        drumSand: 0,
+        rhythmHits: 0,
+        spiceRun: 0,
+        bestCombo: 1
+      };
       this.combo = 1;
       this.comboTimer = 0;
       this.bestCombo = 1;
@@ -159,6 +203,168 @@
       this.camera.zoom = camTarget.zoom;
 
       this.onUIUpdate('reset');
+    }
+
+    getEquippedSkin() {
+      return window.TG.getSkinById(this.save.equippedSkin);
+    }
+
+    isSkinFoil(skinId) {
+      return Array.isArray(this.save.foilSkins) && this.save.foilSkins.includes(skinId);
+    }
+
+    equipSkin(skinId) {
+      if (!this.save.ownedSkins.includes(skinId)) return false;
+      this.save.equippedSkin = skinId;
+      window.TG.persistSave(this.save);
+      Audio.playLock();
+      this._vibrate(10);
+      this.onUIUpdate('skin');
+      return true;
+    }
+
+    _awardSolari(amount, announceText = null) {
+      const gained = Math.max(1, Math.round(amount));
+      this.solariThisRun += gained;
+      this.save.solari += gained;
+      if (announceText) {
+        this.particles.spawnCallout(this.player.x, this.player.y - 68, announceText, '#fde047', 1.05, 1.4);
+      }
+    }
+
+    _recordRunStat(stat, value, isAbsolute = false) {
+      if (!this.runStats) return;
+      if (isAbsolute) {
+        if (value > (this.runStats[stat] || 0)) {
+          this.runStats[stat] = value;
+        }
+      } else {
+        this.runStats[stat] = (this.runStats[stat] || 0) + value;
+      }
+      this._checkMissions();
+    }
+
+    _checkMissions() {
+      if (!Array.isArray(this.save.missions)) return;
+      const templates = window.TG.MISSION_TEMPLATES;
+      let changed = false;
+
+      for (let i = 0; i < this.save.missions.length; i++) {
+        const m = this.save.missions[i];
+        if (!m || m.completed) continue;
+        const tpl = templates.find((t) => t.id === m.id);
+        if (!tpl) continue;
+
+        const val = Math.min(tpl.target, Math.floor(this.runStats[tpl.stat] || 0));
+        if (val > m.progress) {
+          m.progress = val;
+        }
+        if (val >= tpl.target) {
+          m.completed = true;
+          this.save.completedMissions = (this.save.completedMissions || 0) + 1;
+          this.completedMissionsThisRun.push(tpl);
+          this._awardSolari(tpl.reward);
+          Audio.playMissionComplete();
+          this._vibrate([14, 18, 26]);
+          this.particles.spawnRing(this.player.x, this.player.y, 16, 118, '#facc15', 0.5, 5);
+          this.particles.spawnCallout(
+            this.player.x,
+            this.player.y - 78,
+            `🎯 MISSION: ${tpl.shortLabel} (+${tpl.reward} ◉)`,
+            '#fef08a',
+            1.1,
+            1.8
+          );
+          changed = true;
+        }
+      }
+
+      if (changed) {
+        window.TG.persistSave(this.save);
+        this.onUIUpdate('mission');
+      }
+    }
+
+    _rollSkinByRarity(rarity) {
+      const pool = window.TG.SKINS.filter((s) => s.rarity === rarity);
+      if (pool.length === 0) return window.TG.SKINS[0];
+      return pick(pool);
+    }
+
+    openPack(packId) {
+      const pack = window.TG.PACKS.find((p) => p.id === packId);
+      if (!pack || this.save.solari < pack.cost) return null;
+
+      this.save.solari -= pack.cost;
+      const rarityOrder = ['common', 'rare', 'epic', 'legendary'];
+      const rarityIdx = (r) => rarityOrder.indexOf(r);
+
+      const pickRarity = (odds) => {
+        const roll = Math.random();
+        let acc = 0;
+        for (let i = 0; i < rarityOrder.length; i++) {
+          const r = rarityOrder[i];
+          acc += odds[r] || 0;
+          if (roll <= acc) return r;
+        }
+        return 'common';
+      };
+
+      const drawnRarities = [];
+      for (let i = 0; i < pack.cardCount; i++) {
+        drawnRarities.push(pickRarity(pack.odds));
+      }
+
+      // Enforce guaranteed minimum rarity for premium packs
+      if (pack.guarantee) {
+        const minIdx = rarityIdx(pack.guarantee);
+        const hasMet = drawnRarities.some((r) => rarityIdx(r) >= minIdx);
+        if (!hasMet) {
+          const upgradeIdx = drawnRarities.length - 1;
+          drawnRarities[upgradeIdx] = pack.guarantee;
+        }
+      }
+
+      const cards = [];
+      let totalRefund = 0;
+      let bestRarity = 'common';
+
+      for (let i = 0; i < drawnRarities.length; i++) {
+        const rarity = drawnRarities[i];
+        if (rarityIdx(rarity) > rarityIdx(bestRarity)) bestRarity = rarity;
+
+        const skin = this._rollSkinByRarity(rarity);
+        const rarityInfo = window.TG.SKIN_RARITIES[rarity];
+        let status = 'new';
+        let refund = 0;
+
+        if (!this.save.ownedSkins.includes(skin.id)) {
+          this.save.ownedSkins.push(skin.id);
+          status = 'new';
+          refund = 0;
+        } else if (!this.save.foilSkins.includes(skin.id)) {
+          this.save.foilSkins.push(skin.id);
+          status = 'foil';
+          refund = Math.round(rarityInfo.refund * 0.5);
+        } else {
+          status = 'duplicate';
+          refund = Math.round(rarityInfo.refund * 1.5);
+        }
+
+        totalRefund += refund;
+        cards.push({ skin, rarityInfo, status, refund, isFoil: status === 'foil' || this.isSkinFoil(skin.id) });
+      }
+
+      if (totalRefund > 0) {
+        this.save.solari += totalRefund;
+      }
+
+      window.TG.persistSave(this.save);
+      Audio.playPackOpen(bestRarity);
+      this._vibrate(bestRarity === 'legendary' ? [22, 18, 28, 18, 36] : [16, 20]);
+      this.onUIUpdate('pack');
+
+      return { pack, cards, totalRefund, bestRarity };
     }
 
     _addDynamoCharge(amount, sourceX = this.player.x, sourceY = this.player.y) {
@@ -294,7 +500,9 @@
           this._vibrate([12, 16, 20]);
           this.particles.spawnRing(this.player.x, this.player.y, 12, 92, '#fde047', 0.4, 4);
           this.particles.burstSparks(this.player.x, this.player.y, '#fde047', 14);
-          this.particles.spawnCallout(this.player.x, this.player.y - 40, '⚡ TAKT-IMPULS! +1 FLÜGEL!', '#fef08a', 1.12, 1.3);
+          this.particles.spawnCallout(this.player.x, this.player.y - 40, '⚡ TAKT-IMPULS! +1 FLÜGEL! +8 ◉', '#fef08a', 1.12, 1.3);
+          this._awardSolari(8);
+          this._recordRunStat('rhythmHits', 1);
         } else {
           this.rhythmCooldown = 0.85;
           this.rhythmActive = false;
@@ -344,6 +552,7 @@
         this.particles.spawnRing(this.player.x, this.player.y, 14, 130, '#fef08a', 0.5, 6);
         this.particles.spawnCallout(this.player.x + 25, this.player.y - 54, pick(['PERFEKTE ZÜNDUNG! +25%', 'VOLLGAS, BABY! +25%', 'TURBO-SCHUBS! +25%']), '#fef08a', 1.2, 1.5);
         this._awardSpice(4);
+        this._awardSolari(6);
       } else {
         this.shake = 6;
         this.particles.spawnCallout(this.player.x + 20, this.player.y - 46, pick(['UND LOS!', 'HUIIIII!', 'FESTHALTEN!']), '#ffd37a', 1.0, 1.0);
@@ -356,6 +565,7 @@
       this.comboTimer = CONFIG.COMBO_WINDOW;
       this.bestCombo = Math.max(this.bestCombo, this.combo);
       this.interactionsHit += 1;
+      this._recordRunStat('bestCombo', this.bestCombo, true);
       if (extraSpice > 0) this._awardSpice(extraSpice * (1 + Math.min(4, this.combo - 1) * 0.12));
     }
 
@@ -385,6 +595,7 @@
       const gained = Math.max(1, Math.round(amount));
       this.spiceThisRun += gained;
       this.save.spice += gained;
+      this._recordRunStat('spiceRun', this.spiceThisRun, true);
     }
 
     update(rawDt) {
@@ -537,9 +748,15 @@
         this._checkEntityCollisions();
       }
 
-      // Track distance, record, speed
+      // Track distance, record, speed, Solari milestones & missions
       const curDist = Math.max(0, this.player.x / CONFIG.PIXELS_PER_METER);
       if (curDist > this.distance) this.distance = curDist;
+      this._recordRunStat('distance', Math.floor(this.distance), true);
+      while (this.distance >= this.nextSolariMilestone) {
+        this._awardSolari(10, `◉ +10 SOLARI (${this.nextSolariMilestone} m)`);
+        Audio.playSolariCollect();
+        this.nextSolariMilestone += 250;
+      }
       const spdKmh = Math.hypot(this.player.vx, this.player.vy) * CONFIG.SPEED_TO_KMH;
       if (spdKmh > this.maxSpeedKmh) this.maxSpeedKmh = spdKmh;
 
@@ -558,7 +775,9 @@
       this.terrain.pruneBehind(pruneX);
       this.entities.pruneBehind(pruneX);
 
-      // Trail particles
+      // Trail particles (surface dust + equipped skin & Foil flair)
+      const skin = this.getEquippedSkin();
+      const isFoil = this.isSkinFoil(skin.id);
       this.dustTimer -= dt;
       if (this.dustTimer <= 0) {
         if (this.spiceTranceTimer > 0) {
@@ -583,11 +802,68 @@
             });
           }
           this.dustTimer = 0.025;
+        } else if (skin.trail && skin.trail !== 'none') {
+          if (skin.trail === 'smuggler') {
+            this.particles.spawnDustTrail(this.player.x - 24, this.player.y, -50, -18, 'rgba(95,75,60,0.52)');
+            if (Math.random() < 0.45) {
+              this.particles.spawn({
+                x: this.player.x - 22,
+                y: this.player.y + (Math.random() - 0.5) * 8,
+                vx: -this.player.vx * 0.25 - Math.random() * 50,
+                vy: -20 + (Math.random() - 0.5) * 70,
+                size: 2.3,
+                endSize: 0.4,
+                color: Math.random() < 0.5 ? '#fb923c' : '#fde047',
+                life: 0.26,
+                gravity: 200,
+                glow: true
+              });
+            }
+            this.dustTimer = 0.05;
+          } else {
+            const trailColors = {
+              ibad: ['#38bdf8', '#93c5fd'],
+              atreides: ['#34d399', '#fde047'],
+              harkonnen: ['#ef4444', '#fca5a5'],
+              sardaukar: ['#f8fafc', '#fde047'],
+              bene_gesserit: ['#c084fc', '#f0abfc'],
+              navigator: ['#22d3ee', '#fbbf24']
+            }[skin.trail] || ['#fde047'];
+            const col = pick(trailColors);
+            this.particles.spawn({
+              x: this.player.x - 24,
+              y: this.player.y + (Math.random() - 0.5) * 10,
+              vx: -this.player.vx * 0.16 - Math.random() * 40,
+              vy: (Math.random() - 0.5) * 32,
+              size: skin.rarity === 'legendary' ? 3.2 : 2.4,
+              endSize: 0.3,
+              color: col,
+              life: skin.rarity === 'legendary' ? 0.38 : 0.26,
+              gravity: -15,
+              glow: true
+            });
+            this.dustTimer = skin.rarity === 'legendary' ? 0.035 : 0.052;
+          }
         } else if (Math.random() < 0.4) {
           // Subtle damaged-engine smoke puff
           this.particles.spawnDustTrail(this.player.x - 24, this.player.y, -40, -15, 'rgba(120,100,85,0.45)');
           this.dustTimer = 0.06;
         }
+      }
+
+      if (isFoil && Math.random() < 0.22) {
+        this.particles.spawn({
+          x: this.player.x + (Math.random() - 0.5) * 36,
+          y: this.player.y + (Math.random() - 0.5) * 18,
+          vx: -this.player.vx * 0.1,
+          vy: -25 - Math.random() * 35,
+          size: 2.6,
+          endSize: 0.2,
+          color: Math.random() < 0.6 ? '#fef08a' : '#f8fafc',
+          life: 0.32,
+          gravity: -10,
+          glow: true
+        });
       }
 
       this.particles.update(dt);
@@ -705,6 +981,7 @@
               }
             } else if (surf === 'drum_sand') {
               this.discover('drum_sand');
+              this._recordRunStat('drumSand', 1);
               this._bumpCombo(2);
               const launchVt = Math.max(vt * 1.15, speedIn * 0.88);
               p.vx = Math.max(220, tx * launchVt + 115);
@@ -727,10 +1004,12 @@
               p.vy = ty * newVt;
               p.onGround = true;
               this._bumpCombo(1);
+              this._awardSolari(5);
+              this._recordRunStat('perfectDives', 1);
               this.shake = 6;
               Audio.playRampLaunch();
               this.particles.burstSparks(p.x, gy - 2, '#fde047', 12);
-              this.particles.spawnCallout(p.x, p.y - 38, pick(['⚡ PERFEKTER STURZFLUG!', '⚡ DÜNEN-TURBO!', '⚡ SAUBERE LANDUNG!']), '#fef08a', 1.02);
+              this.particles.spawnCallout(p.x, p.y - 38, pick(['⚡ PERFEKTER STURZFLUG! +5 ◉', '⚡ DÜNEN-TURBO! +5 ◉', '⚡ SAUBERE LANDUNG! +5 ◉']), '#fef08a', 1.02);
               this._addDynamoCharge(0.45, p.x, p.y);
             } else {
               // Good smooth downhill / grazing belly-slide!
@@ -764,6 +1043,7 @@
               slideVt += 210 * sdt;
               this._addDynamoCharge(0.35 * sdt, p.x, p.y);
               if (this.lastZoneType !== 'drum_sand') {
+                this._recordRunStat('drumSand', 1);
                 this._bumpCombo(2);
                 this._addDynamoCharge(0.28, p.x, p.y);
                 Audio.playThumper();
@@ -1011,6 +1291,7 @@
           if (Math.abs(p.x - e.x) < e.width * 0.52 && Math.abs(p.y - e.y) < e.height * 0.62) {
             e.cooldown = 1.2;
             this.discover('jetstream');
+            this._recordRunStat('jetstreams', 1);
             this._bumpCombo(3);
             p.vx = Math.max(p.vx + 260, 840);
             p.vy = Math.min(p.vy, -150);
@@ -1032,6 +1313,8 @@
               this.discover('harvester');
               this._bumpCombo(6);
               this._awardSpice(8);
+              this._awardSolari(12);
+              this._recordRunStat('harvesters', 1);
               p.vy = Math.min(p.vy - 340, -680);
               p.vx = Math.max(p.vx + 180, 680);
               p.onGround = false;
@@ -1041,7 +1324,7 @@
               this._vibrate([18, 16, 26]);
               this.particles.burstSparks(e.x, e.y - e.height, '#fbbf24', 24);
               this.particles.spawnRing(e.x, e.y - e.height, 14, 130, '#f97316', 0.45, 5);
-              this.particles.spawnCallout(e.x, e.y - e.height - 46, '🚜 HARVESTER-BOUNCE! +1 FLÜGEL!', '#fef08a', 1.2, 1.45);
+              this.particles.spawnCallout(e.x, e.y - e.height - 46, '🚜 HARVESTER-BOUNCE! +1 FLÜGEL! +12 ◉', '#fef08a', 1.2, 1.45);
               this._addDynamoCharge(1.0, e.x, e.y - e.height);
             } else if (this.shieldCharges > 0) {
               this.shieldCharges -= 1;
@@ -1162,6 +1445,9 @@
             e.cooldown = 2.0;
             this.discover('sandworm');
             if (e.sizeTier === 'colossal') this.discover('colossal_worm');
+            const wormSolari = e.sizeTier === 'colossal' ? 40 : 15;
+            this._awardSolari(wormSolari);
+            this._recordRunStat('worms', 1);
             this._bumpCombo(e.sizeTier === 'colossal' ? 12 : 4);
             p.vx = Math.max(p.vx + (e.sizeTier === 'colossal' ? 420 : 290), e.sizeTier === 'colossal' ? 1120 : 860);
             p.vy = e.sizeTier === 'colossal' ? -720 : -610;
@@ -1174,7 +1460,7 @@
             this.particles.spawnCallout(
               mouthX,
               mouthY - e.bodyHeight - 24,
-              pick(['WURM-RÜLPSER!! +BOOST', 'IGITT, BLECH! AUSGESPUCKT!']),
+              `${pick(['WURM-RÜLPSER!! +BOOST', 'IGITT, BLECH! AUSGESPUCKT!'])} +${wormSolari} ◉`,
               '#fef08a',
               1.24
             );
@@ -1184,23 +1470,26 @@
             p.y > e.y - e.bodyHeight * 1.65 &&
             p.y < e.y + e.bodyHeight * 0.55
           ) {
-            // Worm ride! (plus instant +1 Flap Dynamo refill!)
+            // Worm ride! (plus instant +1 Flap Dynamo refill & Solari reward!)
             e.riding = true;
             this.activeWorm = e;
             this.wormRideTimer = e.rideDuration || CONFIG.WORM_RIDE_DURATION;
             this.state = 'worm_ride';
             this.discover('sandworm');
+            const wormSolari = e.sizeTier === 'colossal' ? 40 : 15;
+            this._awardSolari(wormSolari);
+            this._recordRunStat('worms', 1);
             this._addDynamoCharge(1.0, p.x, p.y);
             if (e.sizeTier === 'colossal') {
               this.discover('colossal_worm');
               this._bumpCombo(15);
               this.shake = 18;
-              this.particles.spawnCallout(p.x, p.y - 64, '👑 DER ALTE MANN DER WÜSTE!!', '#fde047', 1.38, 2.1);
+              this.particles.spawnCallout(p.x, p.y - 64, `👑 DER ALTE MANN DER WÜSTE!! +${wormSolari} ◉`, '#fde047', 1.38, 2.1);
             } else {
               this._bumpCombo(e.sizeTier === 'tiny' ? 3 : 5);
               this.shake = 11;
               const txt = e.sizeTier === 'tiny' ? pick(['MINI-WURM-SURFEN!', 'NIEDLICHER BRUDI!']) : pick(['YEEHAW! WURM-TAXI!', 'SHAI-HULUD EXPRESS!']);
-              this.particles.spawnCallout(p.x, p.y - 54, txt, '#fef08a', 1.2, 1.4);
+              this.particles.spawnCallout(p.x, p.y - 54, `${txt} +${wormSolari} ◉`, '#fef08a', 1.2, 1.4);
             }
             Audio.playWormRoar();
             this._vibrate(30);
@@ -1310,9 +1599,11 @@
         this.save.bestDistance = finalDist;
         this.isNewRecord = true;
       }
-      // Modest distance-based bonus Spice for multi-run progression
+      // Modest distance-based bonus Spice & Solari for multi-run progression
       const bonusSpice = Math.floor(finalDist * 0.03);
       if (bonusSpice > 0) this._awardSpice(bonusSpice);
+      const bonusSolari = Math.floor(finalDist * 0.04);
+      if (bonusSolari > 0) this._awardSolari(bonusSolari);
       window.TG.persistSave(this.save);
       this.onUIUpdate('summary');
     }
