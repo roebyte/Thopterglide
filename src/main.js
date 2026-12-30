@@ -13,7 +13,7 @@
   const elComboWrap = document.getElementById('hud-combo-wrap');
   const elCombo = document.getElementById('hud-combo');
   const elFlaps = document.getElementById('hud-flaps');
-  const elFlapCharge = document.getElementById('hud-flap-charge');
+  const elHudDynamoFill = document.getElementById('hud-dynamo-fill');
   const elShieldWrap = document.getElementById('hud-shield-wrap');
   const elShields = document.getElementById('hud-shields');
   const elBiome = document.getElementById('hud-biome');
@@ -23,6 +23,8 @@
   const elStormBestPin = document.getElementById('storm-best-pin');
   const elStormVignette = document.getElementById('storm-vignette');
   const elStormWarning = document.getElementById('storm-warning');
+  const elDesktopRhythmPill = document.getElementById('desktop-rhythm-pill');
+  const elDesktopRhythmMarker = document.getElementById('desktop-rhythm-marker');
   const elBuffTrance = document.getElementById('buff-trance');
   const elBuffWorm = document.getElementById('buff-worm');
   const elBuffCarryall = document.getElementById('buff-carryall');
@@ -34,6 +36,8 @@
   const elBtnTouchDive = document.getElementById('btn-touch-dive');
   const elBtnTouchFlap = document.getElementById('btn-touch-flap');
   const elTouchFlapMeta = document.getElementById('touch-flap-meta');
+  const elTouchDynamoFill = document.getElementById('touch-dynamo-fill');
+  const elTouchRhythmRing = document.getElementById('touch-rhythm-ring');
 
   // Overlay & buttons
   const elTitleOverlay = document.getElementById('title-overlay');
@@ -299,18 +303,16 @@
       elComboWrap.classList.add('hidden');
     }
 
-    // Flap pips + 3-cell Wind-Kondensator recharge pips
+    // Flap pips + continuous Kinetic Dynamo bar
     let flapHtml = '';
     for (let i = 0; i < game.maxFlaps; i++) {
       flapHtml += `<span class="pip pip-flap${i < game.flapsRemaining ? '' : ' empty'}"></span>`;
     }
     elFlaps.innerHTML = flapHtml;
 
-    let chargeHtml = '';
-    for (let i = 0; i < CONFIG.FLAP_RECHARGE_NEEDED; i++) {
-      chargeHtml += `<span class="charge-pip${i < game.flapChargeProgress ? ' filled' : ''}"></span>`;
-    }
-    elFlapCharge.innerHTML = chargeHtml;
+    const dynamoPct = Math.max(0, Math.min(100, Math.round((game.flapDynamo || 0) * 100)));
+    if (elHudDynamoFill) elHudDynamoFill.style.width = `${dynamoPct}%`;
+    if (elTouchDynamoFill) elTouchDynamoFill.style.width = `${dynamoPct}%`;
 
     // Shield pips
     if (game.shieldCharges > 0) {
@@ -363,6 +365,18 @@
     elBuffSpecial.classList.toggle('hidden', !game.inSpecialZone || isPreFlight || game.state === 'summary');
     elBuffDive.classList.toggle('hidden', !(game.isDiving && game.state === 'flying'));
 
+    // Rhythm Timing Ring state (active when flying with 0 flaps)
+    const inSweetspot = game.rhythmActive && game.rhythmPhase >= 0.68 && game.rhythmPhase <= 0.98;
+    const rhythmScale = 1.24 - (game.rhythmPhase || 0) * 0.24;
+    if (elDesktopRhythmPill) {
+      const showDesktopRhythm = !isTouch && game.rhythmActive && game.state === 'flying' && !anyModalOpen() && !isPortraitBlocked;
+      elDesktopRhythmPill.classList.toggle('hidden', !showDesktopRhythm);
+      elDesktopRhythmPill.classList.toggle('in-sweetspot', inSweetspot);
+      if (elDesktopRhythmMarker) {
+        elDesktopRhythmMarker.style.left = `${Math.max(0, Math.min(100, (game.rhythmPhase || 0) * 100))}%`;
+      }
+    }
+
     // Touch controls visibility & state
     const showTouch =
       isTouch &&
@@ -372,10 +386,21 @@
     elTouchControls.classList.toggle('hidden', !showTouch);
     elBtnTouchDive.classList.toggle('is-active', game.isDiving);
     elBtnTouchFlap.classList.toggle('is-depleted', game.flapsRemaining <= 0);
-    elTouchFlapMeta.textContent =
-      game.flapChargeProgress > 0
-        ? `${game.flapsRemaining} / ${game.maxFlaps} ⚡`
-        : `${game.flapsRemaining} / ${game.maxFlaps}`;
+    elBtnTouchFlap.classList.toggle('is-rhythm', game.rhythmActive && game.state === 'flying');
+    elBtnTouchFlap.classList.toggle('in-sweetspot', inSweetspot);
+    elBtnTouchFlap.classList.toggle('is-rhythm-hit', game.rhythmFeedbackTimer > 0 && game.rhythmFeedbackType === 'hit');
+    elBtnTouchFlap.classList.toggle('is-rhythm-miss', game.rhythmFeedbackTimer > 0 && game.rhythmFeedbackType === 'miss');
+    if (elTouchRhythmRing) {
+      elTouchRhythmRing.style.setProperty('--rhythm-scale', rhythmScale.toFixed(3));
+    }
+
+    if (game.rhythmActive && game.state === 'flying') {
+      elTouchFlapMeta.textContent = inSweetspot ? '⚡ JETZT TIPPEN!' : '⚡ TAKT TREFFEN!';
+    } else if (game.flapsRemaining === 0 && game.rhythmCooldown > 0 && game.state === 'flying') {
+      elTouchFlapMeta.textContent = '⏳ LADEN...';
+    } else {
+      elTouchFlapMeta.textContent = `${game.flapsRemaining} / ${game.maxFlaps}`;
+    }
 
     // Dedicated start screen vs bottom aiming bar
     elTitleOverlay.classList.toggle('hidden', !isReady);
@@ -407,6 +432,7 @@
     if (reason === 'summary') {
       const endLabels = {
         rock: 'AM BASALT-FELS ZERSCHELLT',
+        harvester: 'AM SPICE-HARVESTER ZERSCHELLT',
         drone: 'VON HARKONNEN-DROHNE ABGESCHOSSEN',
         quicksand: 'IM TREIBSAND VERSUNKEN',
         stalled: 'IM DÜNENSAND LIEGEN GEBLIEBEN',

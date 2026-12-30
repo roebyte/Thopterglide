@@ -19,7 +19,7 @@
     MAX_ANGLE_DEG: 56,
     AIM_ANGLE_SPEED: 1.55,
     AIM_POWER_SPEED: 2.15,
-    STORM_BASE_SPEED: 54,
+    STORM_BASE_SPEED: 48,
     CHUNK_SIZE: 2600,
     FLAP_RECHARGE_NEEDED: 3,
     SPECIAL_ZONE_INTERVAL: 8,
@@ -132,7 +132,7 @@
       id: 'flaps',
       name: 'Not-Flügelschlag',
       icon: '⚡',
-      desc: 'Mehr maximale Flügelschläge im Flug (3 Windzellen laden +1 wieder auf!).',
+      desc: 'Mehr maximale Flügelschläge im Flug. Rutschen, Sturzflüge, Jetstreams, Windzellen & der Takt-Impuls laden sie wieder auf!',
       maxLevel: 4,
       costs: [95, 260, 580, 1150]
     },
@@ -140,21 +140,21 @@
       id: 'shield',
       name: 'Holtzman-Startschild',
       icon: '🛡',
-      desc: 'Starte jeden Flug mit einem Schild, der Felsen & Drohnen in Boosts verwandelt.',
+      desc: 'Starte jeden Flug mit einem Schild, der Felsen, Harvester-Flanken & Drohnen in Boosts verwandelt.',
       maxLevel: 3,
       costs: [120, 340, 780]
     }
   ];
 
-  // All 14 discoverable Arrakis Codex entries
+  // All 16 discoverable Arrakis Codex entries
   const CODEX = [
     {
-      id: 'glass_ramp',
-      name: 'Glas-Düne',
+      id: 'drum_sand',
+      name: 'Trommelsand-Düne',
       category: 'slide',
-      icon: '💎',
-      color: '#38bdf8',
-      shortDesc: 'Sonnenverschmolzenes Wüstenglas an Aufwärtshängen: kaum Reibung und mächtiger Rampen-Abstoß!'
+      icon: '🥁',
+      color: '#fbbf24',
+      shortDesc: 'Resonanter Wüstensand: Gibt beim Rutschen kräftigen Bass-Schub nach vorn und lockt in der Ferne einen Sandwurm an!'
     },
     {
       id: 'spice_field',
@@ -178,7 +178,7 @@
       category: 'special',
       icon: '🪱',
       color: '#f59e0b',
-      shortDesc: 'Seltenes Ereignis in 4 Größen: Jungwurm, Sandwurm, Großer Shai-Hulud & legendärer Riesenwurm. Je größer, desto seltener & weiter!'
+      shortDesc: 'Seltener Riesenwurm in 4 Größen: Jungwurm, Sandwurm, Großer Shai-Hulud & legendärer Riesenwurm. Lädt +1 Flügelschlag beim Aufspringen!'
     },
     {
       id: 'colossal_worm',
@@ -189,12 +189,28 @@
       shortDesc: 'Extrem seltener, bildschirmfüllender Riesenwurm! Trägt dich über 7 Sekunden lang in rasender Fahrt durch die Tiefe Wüste.'
     },
     {
+      id: 'harvester',
+      name: 'Spice-Harvester',
+      category: 'special',
+      icon: '🚜',
+      color: '#f97316',
+      shortDesc: 'Gigantische Erntemaschine! Von OBEN drauf bouncen = riesiger Turbinen-Sprung + 1 Flügelschlag. Seitlich droht Totalschaden!'
+    },
+    {
+      id: 'jetstream',
+      name: 'Coriolis-Jetstream',
+      category: 'boost',
+      icon: '💨',
+      color: '#38bdf8',
+      shortDesc: 'Rasender Höhen-Windtunnel in der Luft: Beschleunigt deinen Thopter massiv nach vorn und lädt den Flügel-Dynamo!'
+    },
+    {
       id: 'wind_cell',
       name: 'Wind-Kondensator',
       category: 'boost',
       icon: '🔋',
       color: '#34d399',
-      shortDesc: 'Fremen-Energiezelle im Aufwind: Sammle 3 Stück im Flug, um sofort +1 Not-Flügelschlag aufzuladen!'
+      shortDesc: 'Fremen-Energiezelle im Aufwind: Füllt den Flügel-Dynamo um über 50 % auf und gibt sofort Extra-Tempo!'
     },
     {
       id: 'geyser',
@@ -210,7 +226,7 @@
       category: 'special',
       icon: '🥁',
       color: '#fbbf24',
-      shortDesc: 'Schleudert dich mit Druckwelle in den Himmel und lockt zuverlässig einen Sandwurm voraus an.'
+      shortDesc: 'Schleudert dich mit Druckwelle in den Himmel und lockt zuverlässig einen Sandwurm direkt in deine Landezone!'
     },
     {
       id: 'thermal',
@@ -218,7 +234,7 @@
       category: 'boost',
       icon: '🌬',
       color: '#fde68a',
-      shortDesc: 'Aufsteigende Wüstenluft in hohen Säulen. Trägt deinen Thopter sanft zurück auf Reiseflughöhe.'
+      shortDesc: 'Aufsteigende Wüstenluft in hohen Säulen. Trägt deinen Thopter kraftvoll zurück auf Reiseflughöhe.'
     },
     {
       id: 'carryall',
@@ -258,7 +274,7 @@
       category: 'special',
       icon: '🛡',
       color: '#22d3ee',
-      shortDesc: 'Lädt deinen kinetischen Schild auf. Verwandelt Felsen & Drohnen in Abprall-Boosts – lockt aber Würmer an!'
+      shortDesc: 'Lädt deinen kinetischen Schild auf. Verwandelt Felsen, Harvester-Flanken & Drohnen in Abprall-Boosts!'
     }
   ];
 

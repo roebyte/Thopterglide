@@ -416,7 +416,7 @@
             ctx.fill();
           }
           ctx.restore();
-        } else if (z.type === 'glass') {
+        } else if (z.type === 'drum_sand') {
           ctx.save();
           ctx.beginPath();
           for (let x = z.x1; x <= z.x2; x += 8) {
@@ -424,25 +424,32 @@
             if (x === z.x1) ctx.moveTo(x, y);
             else ctx.lineTo(x, y);
           }
-          ctx.strokeStyle = '#38bdf8';
-          ctx.lineWidth = 11;
+          ctx.strokeStyle = 'rgba(217, 119, 6, 0.72)';
+          ctx.lineWidth = 18;
           ctx.lineCap = 'round';
-          ctx.shadowColor = '#38bdf8';
-          ctx.shadowBlur = 14;
+          ctx.shadowColor = '#f59e0b';
+          ctx.shadowBlur = 12;
           ctx.stroke();
 
-          ctx.strokeStyle = '#e0f2fe';
-          ctx.lineWidth = 4;
+          ctx.strokeStyle = '#fbbf24';
+          ctx.lineWidth = 8;
           ctx.stroke();
 
-          // Shimmer glints
-          for (let gx = z.x1 + 18; gx < z.x2 - 12; gx += 34) {
-            const gy = terrain.getY(gx) - 2;
-            const pulse = 0.4 + 0.6 * Math.abs(Math.sin(time * 4 + gx * 0.05));
-            ctx.fillStyle = `rgba(224,242,254,${pulse})`;
+          ctx.strokeStyle = '#fef08a';
+          ctx.lineWidth = 2.6;
+          ctx.stroke();
+
+          // Animated concentric seismic bass-wave arcs along the drum sand
+          ctx.shadowBlur = 0;
+          for (let gx = z.x1 + 26; gx < z.x2 - 20; gx += 46) {
+            const gy = terrain.getY(gx);
+            const wave = (time * 2.2 + gx * 0.013) % 1;
+            const r = 8 + wave * 26;
+            ctx.strokeStyle = `rgba(254, 240, 138, ${(1 - wave) * 0.78})`;
+            ctx.lineWidth = 2.2;
             ctx.beginPath();
-            ctx.arc(gx, gy, 3.2, 0, Math.PI * 2);
-            ctx.fill();
+            ctx.arc(gx, gy - 2, r, Math.PI * 1.12, Math.PI * 1.88);
+            ctx.stroke();
           }
           ctx.restore();
         } else if (z.type === 'quicksand') {
@@ -608,10 +615,12 @@
 
         if (layer === 'back') {
           if (e.type === 'thermal') this._drawThermal(ctx, e, time);
+          else if (e.type === 'jetstream') this._drawJetstream(ctx, e, time);
           else if (e.type === 'geyser') this._drawGeyser(ctx, e, time);
           else if (e.type === 'sandworm') this._drawSandworm(ctx, e, time);
         } else {
           if (e.type === 'thumper') this._drawThumper(ctx, e, time);
+          else if (e.type === 'harvester' && !e.dead) this._drawHarvester(ctx, e, time);
           else if (e.type === 'wind_cell' && !e.dead) this._drawWindCell(ctx, e, time);
           else if (e.type === 'mine' && !e.dead) this._drawMine(ctx, e, time);
           else if (e.type === 'rock' && !e.dead) this._drawRock(ctx, e);
@@ -620,6 +629,173 @@
           else if (e.type === 'shield_pickup' && !e.dead) this._drawShieldPickup(ctx, e, time);
         }
       }
+    }
+
+    _drawJetstream(ctx, e, time) {
+      ctx.save();
+      const hw = e.width * 0.5;
+      const hh = e.height * 0.5;
+
+      // Sleek horizontal cyan-gold wind tunnel band
+      const grad = ctx.createLinearGradient(e.x - hw, e.y, e.x + hw, e.y);
+      grad.addColorStop(0, 'rgba(56, 189, 248, 0)');
+      grad.addColorStop(0.22, 'rgba(56, 189, 248, 0.22)');
+      grad.addColorStop(0.55, 'rgba(125, 211, 252, 0.30)');
+      grad.addColorStop(0.84, 'rgba(253, 230, 138, 0.24)');
+      grad.addColorStop(1, 'rgba(253, 230, 138, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.roundRect(e.x - hw, e.y - hh, e.width, e.height, hh);
+      ctx.fill();
+
+      // Streaming edge slip-lines
+      ctx.strokeStyle = 'rgba(186, 230, 253, 0.55)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(e.x - hw + 18, e.y - hh + 8);
+      ctx.lineTo(e.x + hw - 18, e.y - hh + 8);
+      ctx.moveTo(e.x - hw + 18, e.y + hh - 8);
+      ctx.lineTo(e.x + hw - 18, e.y + hh - 8);
+      ctx.stroke();
+
+      // Animated streaming chevron arrows (>>>)
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      for (let i = 0; i < 4; i++) {
+        const prog = (time * 1.45 + i * 0.25) % 1;
+        const cx = e.x - hw + 30 + prog * (e.width - 60);
+        const alpha = Math.sin(prog * Math.PI);
+        ctx.strokeStyle = i % 2 === 0
+          ? `rgba(224, 242, 254, ${alpha * 0.85})`
+          : `rgba(254, 240, 138, ${alpha * 0.82})`;
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.moveTo(cx - 12, e.y - 16);
+        ctx.lineTo(cx + 8, e.y);
+        ctx.lineTo(cx - 12, e.y + 16);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    _drawHarvester(ctx, e, time) {
+      ctx.save();
+      const hw = e.width * 0.5;
+      const h = e.height;
+      const squash = e.bounceAnim > 0 ? Math.sin((e.bounceAnim / 0.45) * Math.PI) * 9 : 0;
+
+      ctx.translate(e.x, e.y);
+      ctx.scale(1 + squash * 0.008, 1 - squash * 0.012);
+
+      // Trailing ochre-violet spice harvest plume behind the harvester
+      for (let i = 0; i < 4; i++) {
+        const drift = ((time * 42 + i * 26) % 90);
+        const alpha = (1 - drift / 90) * 0.45;
+        ctx.fillStyle = i % 2 === 0 ? `rgba(192, 132, 252, ${alpha})` : `rgba(245, 158, 11, ${alpha})`;
+        ctx.beginPath();
+        ctx.arc(-hw - 12 - drift, -18 - drift * 0.16, 12 + drift * 0.18, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Ground shadow
+      ctx.fillStyle = 'rgba(20, 10, 4, 0.35)';
+      ctx.beginPath();
+      ctx.ellipse(0, 4, hw + 10, 9, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Massive armored tracked treads (danger from side!)
+      ctx.fillStyle = '#29221c';
+      ctx.strokeStyle = '#574c42';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(-hw + 4, -22, e.width - 8, 22, 10);
+      ctx.fill();
+      ctx.stroke();
+
+      // Spinning drive wheels inside treads
+      for (let i = -3; i <= 3; i++) {
+        const wx = i * 19;
+        ctx.fillStyle = '#44403c';
+        ctx.beginPath();
+        ctx.arc(wx, -11, 7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#a8a29e';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(wx, -11);
+        ctx.lineTo(wx + Math.cos(time * 5 + i) * 5, -11 + Math.sin(time * 5 + i) * 5);
+        ctx.stroke();
+      }
+
+      // Heavy sloped industrial bronze-steel hull
+      const hullGrad = ctx.createLinearGradient(0, -h, 0, -20);
+      hullGrad.addColorStop(0, '#a88966');
+      hullGrad.addColorStop(0.55, '#6b533b');
+      hullGrad.addColorStop(1, '#3b2c1e');
+      ctx.fillStyle = hullGrad;
+      ctx.strokeStyle = '#1f160e';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(-hw + 8, -20);
+      ctx.lineTo(-hw + 14, -h + 16);
+      ctx.lineTo(-hw + 30, -h + 6);
+      ctx.lineTo(hw - 26, -h + 6);
+      ctx.lineTo(hw + 2, -h + 24);
+      ctx.lineTo(hw - 2, -20);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Front amber warning stripes (visual cue: don't ram the side!)
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(hw - 12, -46, 10, 18);
+      ctx.fillStyle = '#fbbf24';
+      ctx.fillRect(hw - 12, -37, 10, 5);
+
+      // Cockpit bridge window at right front
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(hw - 36, -h + 14, 18, 10);
+
+      // Twin exhaust stacks on top
+      ctx.fillStyle = '#44403c';
+      ctx.fillRect(-38, -h - 4, 14, 12);
+      ctx.fillRect(-16, -h - 4, 14, 12);
+
+      // Glowing orange-gold TOP BOUNCE DECK (clear affordance: jump from above!)
+      const pulse = 0.65 + 0.35 * Math.sin(time * 6);
+      ctx.save();
+      ctx.shadowColor = '#f97316';
+      ctx.shadowBlur = 14;
+      ctx.strokeStyle = `rgba(254, 240, 138, ${0.75 + pulse * 0.25})`;
+      ctx.fillStyle = `rgba(249, 115, 22, ${0.55 + pulse * 0.25})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.roundRect(-hw + 26, -h - 2, e.width - 56, 10, 5);
+      ctx.fill();
+      ctx.stroke();
+
+      // Animated upward bounce chevron above deck
+      const liftY = -h - 16 - ((time * 28) % 12);
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = `rgba(254, 240, 138, ${0.85 - ((time * 28) % 12) / 14})`;
+      ctx.lineWidth = 3;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-12, liftY + 6);
+      ctx.lineTo(0, liftY - 3);
+      ctx.lineTo(12, liftY + 6);
+      ctx.stroke();
+      ctx.restore();
+
+      // Blinking amber roof beacon
+      const beacon = Math.sin(time * 9) > 0;
+      ctx.fillStyle = beacon ? '#fef08a' : '#b45309';
+      ctx.beginPath();
+      ctx.arc(hw - 48, -h + 2, 5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
     }
 
     _drawThermal(ctx, e, time) {

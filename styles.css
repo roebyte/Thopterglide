@@ -189,24 +189,99 @@ html, body {
   box-shadow: 0 0 9px rgba(56, 189, 248, 0.85);
 }
 
-.flap-charge-bar {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  margin-top: 3px;
-}
-
-.charge-pip {
-  width: 10px;
-  height: 4px;
+.dynamo-track {
+  position: relative;
+  display: block;
+  width: 100%;
+  min-width: 44px;
+  height: 5px;
   border-radius: 99px;
-  background: rgba(255, 255, 255, 0.16);
-  transition: background 0.18s ease, box-shadow 0.18s ease;
+  margin-top: 3px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
 }
 
-.charge-pip.filled {
-  background: var(--emerald);
-  box-shadow: 0 0 7px rgba(52, 211, 153, 0.9);
+.dynamo-fill {
+  display: block;
+  height: 100%;
+  width: 0%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, var(--emerald), var(--gold-bright));
+  box-shadow: 0 0 8px rgba(52, 211, 153, 0.8);
+  transition: width 0.08s linear;
+}
+
+/* Desktop Rhythm Timing Pill (0-flap mini-game) */
+.desktop-rhythm-pill {
+  position: fixed;
+  bottom: calc(62px + var(--sab));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 8px 14px;
+  border-radius: 14px;
+  background: rgba(22, 13, 8, 0.9);
+  border: 1.5px solid rgba(251, 191, 36, 0.68);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.52);
+  pointer-events: none;
+  z-index: 10;
+}
+
+.desktop-rhythm-pill.in-sweetspot {
+  border-color: #fef08a;
+  box-shadow: 0 0 22px rgba(253, 224, 71, 0.62);
+}
+
+.rhythm-pill-label {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--gold-bright);
+  white-space: nowrap;
+}
+
+.rhythm-pill-track {
+  position: relative;
+  width: 210px;
+  height: 9px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+
+.rhythm-pill-zone {
+  position: absolute;
+  left: 68%;
+  width: 30%;
+  top: 0;
+  bottom: 0;
+  background: rgba(253, 224, 71, 0.45);
+  border-left: 1.5px solid #fde047;
+  border-right: 1.5px solid #fde047;
+}
+
+.rhythm-pill-marker {
+  position: absolute;
+  top: -1px;
+  bottom: -1px;
+  left: 0%;
+  width: 8px;
+  border-radius: 99px;
+  background: #34d399;
+  box-shadow: 0 0 10px #34d399;
+  transform: translateX(-50%);
+}
+
+.desktop-rhythm-pill.in-sweetspot .rhythm-pill-marker {
+  background: #fef08a;
+  box-shadow: 0 0 12px #fde047;
+}
+
+body.is-touch .desktop-rhythm-pill {
+  display: none !important;
 }
 
 .buff-special {
@@ -500,7 +575,76 @@ html, body {
 }
 
 .touch-btn-flap {
+  position: relative;
   border-color: rgba(255, 211, 122, 0.64);
+  overflow: visible;
+}
+
+.touch-dynamo-track {
+  display: block;
+  width: 82%;
+  height: 4px;
+  border-radius: 99px;
+  margin-top: 2px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+
+.touch-dynamo-fill {
+  display: block;
+  height: 100%;
+  width: 0%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, var(--emerald), var(--gold-bright));
+  box-shadow: 0 0 8px rgba(52, 211, 153, 0.85);
+  transition: width 0.08s linear;
+}
+
+.touch-rhythm-ring {
+  position: absolute;
+  inset: -6px;
+  border-radius: 24px;
+  border: 2.5px solid rgba(52, 211, 153, 0.0);
+  pointer-events: none;
+  opacity: 0;
+  transform: scale(1);
+  transition: opacity 0.12s ease, border-color 0.08s ease;
+}
+
+.touch-btn-flap.is-rhythm {
+  opacity: 1 !important;
+  border-color: rgba(251, 191, 36, 0.82);
+  background: rgba(44, 24, 10, 0.78);
+}
+
+.touch-btn-flap.is-rhythm .touch-btn-label {
+  color: var(--gold-bright);
+}
+
+.touch-btn-flap.is-rhythm .touch-rhythm-ring {
+  opacity: 0.92;
+  border-color: rgba(52, 211, 153, 0.85);
+  transform: scale(var(--rhythm-scale, 1));
+}
+
+.touch-btn-flap.is-rhythm.in-sweetspot {
+  border-color: #fef08a;
+  box-shadow: 0 0 26px rgba(253, 224, 71, 0.78);
+}
+
+.touch-btn-flap.is-rhythm.in-sweetspot .touch-rhythm-ring {
+  border-color: #fef08a;
+  box-shadow: 0 0 18px rgba(253, 224, 71, 0.75);
+}
+
+.touch-btn-flap.is-rhythm-hit {
+  border-color: #6ee7b7 !important;
+  box-shadow: 0 0 26px rgba(52, 211, 153, 0.85) !important;
+}
+
+.touch-btn-flap.is-rhythm-miss {
+  border-color: #f87171 !important;
+  box-shadow: 0 0 18px rgba(239, 68, 68, 0.55) !important;
 }
 
 .touch-btn:active,
@@ -519,12 +663,12 @@ html, body {
   color: #fef08a;
 }
 
-.touch-btn.is-depleted {
-  opacity: 0.42;
-  border-color: rgba(246, 227, 197, 0.22);
+.touch-btn.is-depleted:not(.is-rhythm) {
+  opacity: 0.48;
+  border-color: rgba(246, 227, 197, 0.24);
 }
 
-.touch-btn.is-depleted .touch-btn-label {
+.touch-btn.is-depleted:not(.is-rhythm) .touch-btn-label {
   color: var(--muted);
 }
 

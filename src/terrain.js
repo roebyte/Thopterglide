@@ -34,7 +34,7 @@
       this.phase1 = (seed * 0.317) % (Math.PI * 2);
       this.phase2 = (seed * 0.713) % (Math.PI * 2);
       this.phase3 = (seed * 1.191) % (Math.PI * 2);
-      this.zones = []; // { type: 'glass' | 'quicksand' | 'spice_field', x1, x2 }
+      this.zones = []; // { type: 'drum_sand' | 'quicksand' | 'spice_field', x1, x2 }
       this.generatedChunkMax = -1;
       // Pre-generate opening chunks
       this.ensureGenerated(4800);
@@ -110,19 +110,20 @@
       const startX = chunkIndex * CONFIG.CHUNK_SIZE;
       const endX = startX + CONFIG.CHUNK_SIZE;
 
-      // Chunk 0: welcoming glass ramp + authentic surface Spice Field right after the first landing!
+      // Chunk 0: welcoming drum sand strip + authentic surface Spice Field right after the first landing!
       if (chunkIndex === 0) {
-        this.zones.push({ type: 'glass', x1: 605, x2: 790 });
+        this.zones.push({ type: 'drum_sand', x1: 580, x2: 810 });
         this.zones.push({ type: 'spice_field', x1: 1100, x2: 1480 });
         return;
       }
 
       const isSpecial = this.isSpecialChunk(chunkIndex);
       const step = 80;
-      let glassPlaced = 0;
+      let drumPlaced = 0;
       let sandPlaced = 0;
       let spicePlaced = 0;
-      const maxSpice = isSpecial ? 2 : 2;
+      const maxSpice = 2;
+      const maxDrum = 2;
 
       for (let x = startX + 160; x < endX - 260; x += step) {
         const s = this.getSlope(x);
@@ -130,7 +131,7 @@
         const y = this.getY(x);
 
         // Authentic Spice Fields lying directly on the dune surface (beloved core feature!)
-        if (Math.abs(s) < 0.28 && spicePlaced < maxSpice && r > 0.36 && r < 0.68) {
+        if (Math.abs(s) < 0.28 && spicePlaced < maxSpice && r > 0.34 && r < 0.66) {
           const half = 140 + this._hash(x + 19) * 85;
           const z = { type: 'spice_field', x1: x - half, x2: x + half };
           if (!this._overlaps(z)) {
@@ -140,20 +141,20 @@
           }
         }
 
-        // Glass ramp on uphill-sloping face (rarer for meaningful flow)
-        if (s < -0.15 && glassPlaced < 1 && r >= 0.74) {
-          const half = 75 + this._hash(x + 9) * 55;
-          const z = { type: 'glass', x1: x - half, x2: x + half };
+        // Canonical Dune Trommelsand (Drum Sand) accelerator on rolling slopes
+        if (s < 0.28 && s > -0.35 && drumPlaced < maxDrum && r >= 0.66) {
+          const half = 90 + this._hash(x + 9) * 50;
+          const z = { type: 'drum_sand', x1: x - half, x2: x + half };
           if (!this._overlaps(z)) {
             this.zones.push(z);
-            glassPlaced++;
+            drumPlaced++;
             continue;
           }
         }
 
-        // Quicksand trap in flat-ish valley bottoms (real run-ending danger!)
-        if (!isSpecial && y > 40 && Math.abs(s) < 0.09 && sandPlaced < 1 && r < 0.30 && x > 1900) {
-          const half = 76 + this._hash(x + 31) * 50;
+        // Quicksand trap in flat-ish valley bottoms (rarer & fairer)
+        if (!isSpecial && y > 44 && Math.abs(s) < 0.09 && sandPlaced < 1 && r < 0.22 && x > 2200) {
+          const half = 72 + this._hash(x + 31) * 44;
           const z = { type: 'quicksand', x1: x - half, x2: x + half };
           if (!this._overlaps(z)) {
             this.zones.push(z);
