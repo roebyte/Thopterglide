@@ -42,15 +42,20 @@
       const h = this.height;
       const distMeters = Math.max(0, game.player.x / CONFIG.PIXELS_PER_METER);
       const biome = game.terrain.getBiome(distMeters);
+      const planet = game.getCurrentPlanet ? game.getCurrentPlanet() : window.TG.PLANETS[0];
+      const altitudeMeters =
+        game.altitudeMeters !== undefined
+          ? game.altitudeMeters
+          : Math.max(0, Math.round((game.terrain.getY(game.player.x) - game.player.y) / CONFIG.PIXELS_PER_METER));
 
       ctx.save();
       ctx.scale(this.dpr, this.dpr);
 
-      // 1. Sky, stars, sun & twin Arrakis moons
-      this._drawSky(ctx, w, h, biome, game.camera, time);
+      // 1. Sky, stars, planet sun/eclipse, atmospheric limb & twin Arrakis moons
+      this._drawSky(ctx, w, h, biome, game.camera, time, planet, altitudeMeters);
 
-      // 2. Parallax ridges & distant world props
-      this._drawParallax(ctx, w, h, biome, game.camera, time);
+      // 2. Parallax ridges & distant world props (drops away as you climb into space!)
+      this._drawParallax(ctx, w, h, biome, game.camera, time, altitudeMeters);
 
       // 3. Ambient desert wind streaks
       this._drawWindStreaks(ctx, w, h, game.player, time);
@@ -92,7 +97,7 @@
       // 7b. Playful non-colliding desert signposts every ~220m
       this._drawSignposts(ctx, game.terrain, viewLeft, viewRight);
 
-      // 8. Foreground entities (thumpers, mines, rings, rocks, drones, carryalls, shields)
+      // 8. Foreground entities (thumpers, mines, rings, rocks, drones, carryalls, shields, satellites, ships, Heighliner)
       this._drawEntities(ctx, game, viewLeft, viewRight, time, 'front');
 
       // 9. Maker-hook tether lines during worm ride or grapple beam during carryall swing
@@ -120,10 +125,9 @@
 
       // 14. Off-screen high-altitude indicator
       const screenPlayerY = (game.player.y - cam.y) * zoom + h * 0.5;
-      if (screenPlayerY < 26 && game.state !== 'summary') {
+      if (screenPlayerY < 26 && game.state !== 'summary' && game.state !== 'warp') {
         const badgeY = Math.max(54, Math.min(h * 0.35, this.hudClearY));
         const screenPlayerX = Math.max(54, Math.min(w - 54, (game.player.x - cam.x) * zoom + w * 0.5));
-        const altMeters = Math.max(0, Math.round((game.terrain.getY(game.player.x) - game.player.y) / CONFIG.PIXELS_PER_METER));
         ctx.save();
         ctx.fillStyle = 'rgba(22, 13, 8, 0.85)';
         ctx.strokeStyle = '#ffd37a';
@@ -136,18 +140,54 @@
         ctx.font = '800 13px "Segoe UI", system-ui, sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(`▲ ${altMeters} m`, screenPlayerX, badgeY + 14);
+        ctx.fillText(`▲ ${altitudeMeters} m`, screenPlayerX, badgeY + 14);
         ctx.restore();
+      }
+
+      // 14b. Orbital Heighliner Beacon when flying high and a Heighliner is ahead above view
+      if (altitudeMeters >= 60 && game.state === 'flying') {
+        let bestH = null;
+        const ents = game.entities.entities;
+        for (let i = 0; i < ents.length; i++) {
+          const e = ents[i];
+          if (e.type === 'heighliner' && !e.warped && e.x > game.player.x - 100 && e.x < game.player.x + 2600) {
+            if (!bestH || e.x < bestH.x) bestH = e;
+          }
+        }
+        if (bestH) {
+          const hScreenY = (bestH.y - cam.y) * zoom + h * 0.5;
+          if (hScreenY < 45) {
+            const hScreenX = Math.max(82, Math.min(w - 82, (bestH.x - cam.x) * zoom + w * 0.5));
+            const by = Math.max(54, this.hudClearY + 2);
+            ctx.save();
+            ctx.fillStyle = 'rgba(12, 22, 42, 0.88)';
+            ctx.strokeStyle = '#22d3ee';
+            ctx.lineWidth = 2;
+            ctx.shadowColor = '#22d3ee';
+            ctx.shadowBlur = 12;
+            ctx.beginPath();
+            ctx.roundRect(hScreenX - 72, by, 144, 26, 13);
+            ctx.fill();
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+            ctx.fillStyle = '#a5f3fc';
+            ctx.font = '800 11.5px "Segoe UI", system-ui, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('🌌 HIGHLINER ↑', hScreenX, by + 13);
+            ctx.restore();
+          }
+        }
       }
 
       // 15. Subtle high-speed edge lines
       const spd = Math.hypot(game.player.vx, game.player.vy);
-      if (spd > 780 && game.state !== 'summary') {
+      if (spd > 780 && game.state !== 'summary' && game.state !== 'warp') {
         this._drawSpeedLines(ctx, w, h, Math.min(1, (spd - 780) / 550), time);
       }
 
       // 16. Spice trance golden-violet aura overlay
-      if (game.spiceTranceTimer > 0) {
+      if (game.spiceTranceTimer > 0 && game.state !== 'warp') {
         const alpha = Math.min(0.24, game.spiceTranceTimer * 0.14);
         const grad = ctx.createRadialGradient(w * 0.5, h * 0.5, h * 0.25, w * 0.5, h * 0.5, Math.max(w, h) * 0.72);
         grad.addColorStop(0, 'rgba(168, 85, 247, 0)');
@@ -156,94 +196,160 @@
         ctx.fillRect(0, 0, w, h);
       }
 
+      // 17. Full-screen Guild Spacefold Warp tunnel
+      if (game.state === 'warp') {
+        this._drawWarpOverlay(ctx, w, h, game, time);
+      }
+
       ctx.restore();
     }
 
-    _drawSky(ctx, w, h, biome, cam, time) {
+    _drawSky(ctx, w, h, biome, cam, time, planet, altitudeMeters = 0) {
+      const spaceT = Math.max(0, Math.min(1, (altitudeMeters - 45) / 105));
+      const lerpC = (a, b, t) => [
+        Math.round(a[0] + (b[0] - a[0]) * t),
+        Math.round(a[1] + (b[1] - a[1]) * t),
+        Math.round(a[2] + (b[2] - a[2]) * t)
+      ];
+      const topC = lerpC(biome.skyTop, [4, 6, 18], spaceT);
+      const midC = lerpC(biome.skyMid, [10, 16, 44], spaceT);
+      const botC = lerpC(biome.skyBottom, [22, 34, 72], spaceT);
+
       const grad = ctx.createLinearGradient(0, 0, 0, h);
-      grad.addColorStop(0, rgb(biome.skyTop));
-      grad.addColorStop(0.56, rgb(biome.skyMid));
-      grad.addColorStop(1, rgb(biome.skyBottom));
+      grad.addColorStop(0, rgb(topC));
+      grad.addColorStop(0.56, rgb(midC));
+      grad.addColorStop(1, rgb(botC));
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, w, h);
 
-      // Stars in deeper/twilight biomes
-      if (biome.stars > 0.02) {
+      // Stars (grow intense in deeper biomes and across full sky in Stratosphere/Orbit!)
+      const starAlpha = Math.max(biome.stars, spaceT * 0.98);
+      if (starAlpha > 0.02) {
         ctx.save();
         for (let i = 0; i < this.stars.length; i++) {
           const s = this.stars[i];
           const twinkle = 0.65 + 0.35 * Math.sin(time * 1.9 + s.tw);
-          ctx.globalAlpha = biome.stars * twinkle;
-          ctx.fillStyle = '#fff6e0';
+          ctx.globalAlpha = starAlpha * twinkle;
+          ctx.fillStyle = i % 7 === 0 && spaceT > 0.25 ? '#bae6fd' : '#fff6e0';
           ctx.beginPath();
-          ctx.arc(s.x * w, s.y * h, s.r, 0, Math.PI * 2);
+          const sy = spaceT > 0.2 ? (s.y / 0.52) * h * 0.92 : s.y * h;
+          ctx.arc(s.x * w, sy, s.r * (1 + spaceT * 0.35), 0, Math.PI * 2);
           ctx.fill();
         }
         ctx.restore();
       }
 
-      // Arrakis giant desert sun with atmospheric halo
+      // Planetary atmospheric limb glow along the lower horizon when ascending into Orbit
+      if (spaceT > 0.25) {
+        const limbAlpha = (spaceT - 0.25) / 0.75;
+        const atmo = (planet && planet.atmosphereColor) || [255, 178, 92];
+        ctx.save();
+        const limbR = Math.max(w * 1.15, 920);
+        const cx = w * 0.5;
+        const cy = h + limbR * 0.84;
+        const lg = ctx.createRadialGradient(cx, cy, limbR * 0.92, cx, cy, limbR * 1.07);
+        lg.addColorStop(0, rgb(atmo, 0.5 * limbAlpha));
+        lg.addColorStop(0.55, rgb(atmo, 0.2 * limbAlpha));
+        lg.addColorStop(1, rgb(atmo, 0));
+        ctx.fillStyle = lg;
+        ctx.beginPath();
+        ctx.arc(cx, cy, limbR * 1.07, Math.PI, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Planet-specific sun / Black Sun eclipse
+      const sunStyle = (planet && planet.sunStyle) || 'desert';
       const sunX = w * 0.74 - ((cam.x * 0.004) % 90);
       const sunY = h * 0.24;
       const halo = ctx.createRadialGradient(sunX, sunY, 18, sunX, sunY, 210);
-      halo.addColorStop(0, rgb(biome.sunGlow, 0.58));
-      halo.addColorStop(0.45, rgb(biome.sunGlow, 0.16));
-      halo.addColorStop(1, rgb(biome.sunGlow, 0));
+      if (sunStyle === 'eclipse') {
+        halo.addColorStop(0, 'rgba(248, 113, 113, 0.82)');
+        halo.addColorStop(0.28, 'rgba(255, 232, 224, 0.34)');
+        halo.addColorStop(0.55, 'rgba(185, 28, 28, 0.14)');
+        halo.addColorStop(1, 'rgba(185, 28, 28, 0)');
+      } else {
+        halo.addColorStop(0, rgb(biome.sunGlow, 0.58));
+        halo.addColorStop(0.45, rgb(biome.sunGlow, 0.16));
+        halo.addColorStop(1, rgb(biome.sunGlow, 0));
+      }
       ctx.fillStyle = halo;
       ctx.beginPath();
       ctx.arc(sunX, sunY, 210, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.fillStyle = rgb(biome.sunColor, 0.95);
-      ctx.beginPath();
-      ctx.arc(sunX, sunY, 54, 0, Math.PI * 2);
-      ctx.fill();
+      if (sunStyle === 'eclipse') {
+        // Giedi Prime's iconic Black Sun with fiery pale-crimson eclipse corona
+        ctx.save();
+        ctx.strokeStyle = 'rgba(254, 202, 202, 0.9)';
+        ctx.lineWidth = 4;
+        ctx.shadowColor = '#ef4444';
+        ctx.shadowBlur = 22;
+        ctx.fillStyle = '#09070b';
+        ctx.beginPath();
+        ctx.arc(sunX, sunY, 54, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      } else {
+        ctx.fillStyle = rgb(biome.sunColor, 0.95);
+        ctx.beginPath();
+        ctx.arc(sunX, sunY, sunStyle === 'crimson' ? 60 : 54, 0, Math.PI * 2);
+        ctx.fill();
+      }
 
-      // Twin Arrakis Moons (Krelln & Arvon)
+      // Twin moons (Arrakis) or lone planet moon (Caladan / Salusa)
       if (biome.moonAlpha > 0.04) {
         ctx.save();
         ctx.globalAlpha = biome.moonAlpha;
-        ctx.fillStyle = '#f5e4cb';
+        ctx.fillStyle = sunStyle === 'ocean' ? '#e0f2fe' : sunStyle === 'crimson' ? '#fca5a5' : '#f5e4cb';
         ctx.beginPath();
         ctx.arc(w * 0.22, h * 0.17, 26, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = rgb(biome.skyTop, 0.55);
+        ctx.fillStyle = rgb(topC, 0.55);
         ctx.beginPath();
         ctx.arc(w * 0.22 + 9, h * 0.17 - 4, 23, 0, Math.PI * 2);
         ctx.fill();
 
-        ctx.fillStyle = '#e7d0b8';
-        ctx.beginPath();
-        ctx.arc(w * 0.29, h * 0.23, 12, 0, Math.PI * 2);
-        ctx.fill();
+        if (sunStyle === 'desert') {
+          ctx.fillStyle = '#e7d0b8';
+          ctx.beginPath();
+          ctx.arc(w * 0.29, h * 0.23, 12, 0, Math.PI * 2);
+          ctx.fill();
+        }
         ctx.restore();
       }
 
-      // Wispy sunlit desert clouds drifting gently
-      ctx.save();
-      ctx.fillStyle = rgb(biome.crest, 0.16);
-      for (let i = 0; i < 4; i++) {
-        const cw = 150 + (i % 3) * 55;
-        const ch = 16 + (i % 2) * 8;
-        const cx = ((w + 260) - (((time * (6 + i * 2) + cam.x * 0.03 + i * 370) % (w + 360)))) - 80;
-        const cy = h * (0.14 + (i % 3) * 0.085);
-        ctx.beginPath();
-        ctx.ellipse(cx, cy, cw * 0.5, ch, 0, 0, Math.PI * 2);
-        ctx.ellipse(cx - cw * 0.22, cy + 5, cw * 0.3, ch * 0.72, 0, 0, Math.PI * 2);
-        ctx.ellipse(cx + cw * 0.24, cy + 4, cw * 0.28, ch * 0.68, 0, 0, Math.PI * 2);
-        ctx.fill();
+      // Wispy clouds fade out smoothly in Stratosphere/Orbit
+      const cloudAlpha = 0.16 * (1 - spaceT);
+      if (cloudAlpha > 0.01) {
+        ctx.save();
+        ctx.fillStyle = rgb(biome.crest, cloudAlpha);
+        for (let i = 0; i < 4; i++) {
+          const cw = 150 + (i % 3) * 55;
+          const ch = 16 + (i % 2) * 8;
+          const cx = ((w + 260) - (((time * (6 + i * 2) + cam.x * 0.03 + i * 370) % (w + 360)))) - 80;
+          const cy = h * (0.14 + (i % 3) * 0.085);
+          ctx.beginPath();
+          ctx.ellipse(cx, cy, cw * 0.5, ch, 0, 0, Math.PI * 2);
+          ctx.ellipse(cx - cw * 0.22, cy + 5, cw * 0.3, ch * 0.72, 0, 0, Math.PI * 2);
+          ctx.ellipse(cx + cw * 0.24, cy + 4, cw * 0.28, ch * 0.68, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
       }
-      ctx.restore();
     }
 
-    _drawParallax(ctx, w, h, biome, cam, time) {
+    _drawParallax(ctx, w, h, biome, cam, time, altitudeMeters = 0) {
+      const horizonDrop = Math.max(0, Math.min(h * 0.55, (altitudeMeters - 30) * 2.2));
       const layers = [
-        { factor: 0.06, baseY: h * 0.62, amp: 52, freq: 0.0024, color: biome.ridge1, mesa: true },
-        { factor: 0.14, baseY: h * 0.70, amp: 44, freq: 0.0038, color: biome.ridge2, mesa: false },
-        { factor: 0.24, baseY: h * 0.78, amp: 34, freq: 0.0056, color: biome.ridge3, mesa: false }
+        { factor: 0.06, baseY: h * 0.62 + horizonDrop, amp: 52, freq: 0.0024, color: biome.ridge1, mesa: true },
+        { factor: 0.14, baseY: h * 0.70 + horizonDrop * 1.15, amp: 44, freq: 0.0038, color: biome.ridge2, mesa: false },
+        { factor: 0.24, baseY: h * 0.78 + horizonDrop * 1.3, amp: 34, freq: 0.0056, color: biome.ridge3, mesa: false }
       ];
 
       layers.forEach((layer, idx) => {
+        if (layer.baseY - layer.amp - 65 > h) return;
         ctx.fillStyle = rgb(layer.color);
         ctx.beginPath();
         ctx.moveTo(0, h);
@@ -253,7 +359,7 @@
           const wx = sx + scroll;
           let y = layer.baseY + Math.sin(wx * layer.freq + idx * 2) * layer.amp + Math.cos(wx * layer.freq * 2.1) * (layer.amp * 0.38);
           if (layer.mesa) {
-            // Flat-topped rocky Arrakis mesas
+            // Flat-topped rocky mesas
             const ridge = Math.sin(wx * 0.0014 + 0.7);
             if (ridge > 0.58) y -= 58;
             else if (ridge > 0.42) y -= (ridge - 0.42) / 0.16 * 58;
@@ -627,8 +733,344 @@
           else if (e.type === 'drone' && !e.dead) this._drawDrone(ctx, e, time);
           else if (e.type === 'carryall') this._drawCarryall(ctx, e, time);
           else if (e.type === 'shield_pickup' && !e.dead) this._drawShieldPickup(ctx, e, time);
+          else if (e.type === 'weather_sat' && !e.dead) this._drawWeatherSat(ctx, e, time);
+          else if (e.type === 'bg_ship' && !e.dead) this._drawBeneGesseritShip(ctx, e, time);
+          else if (e.type === 'heighliner' && !e.dead) this._drawHeighliner(ctx, e, time);
         }
       }
+    }
+
+    _drawWeatherSat(ctx, e, time) {
+      ctx.save();
+      ctx.translate(e.x, e.y);
+
+      // Pulsing turquoise telemetry rings
+      const pulse = (time * 1.4) % 1;
+      ctx.strokeStyle = `rgba(56, 189, 248, ${(1 - pulse) * 0.55})`;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(0, 0, 26 + pulse * 42, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Solar panel wings
+      ctx.save();
+      ctx.rotate(Math.sin(time * 0.8 + e.phase) * 0.08);
+      ctx.fillStyle = '#0c4a6e';
+      ctx.strokeStyle = '#7dd3fc';
+      ctx.lineWidth = 1.6;
+      ctx.fillRect(-60, -9, 38, 18);
+      ctx.strokeRect(-60, -9, 38, 18);
+      ctx.fillRect(22, -9, 38, 18);
+      ctx.strokeRect(22, -9, 38, 18);
+
+      // Panel grid ribs
+      ctx.strokeStyle = 'rgba(253, 230, 138, 0.55)';
+      ctx.lineWidth = 1;
+      for (let gx = -50; gx <= -32; gx += 9) {
+        ctx.beginPath();
+        ctx.moveTo(gx, -9);
+        ctx.lineTo(gx, 9);
+        ctx.stroke();
+      }
+      for (let gx = 32; gx <= 50; gx += 9) {
+        ctx.beginPath();
+        ctx.moveTo(gx, -9);
+        ctx.lineTo(gx, 9);
+        ctx.stroke();
+      }
+
+      // Metallic satellite core
+      const cg = ctx.createLinearGradient(0, -18, 0, 18);
+      cg.addColorStop(0, '#f8fafc');
+      cg.addColorStop(0.5, '#64748b');
+      cg.addColorStop(1, '#1e293b');
+      ctx.fillStyle = cg;
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(-22, -16, 44, 32, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      // Glowing turquoise Fremen sensor eye
+      ctx.shadowColor = '#38bdf8';
+      ctx.shadowBlur = 14;
+      ctx.fillStyle = '#67e8f9';
+      ctx.beginPath();
+      ctx.arc(0, 0, 6.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      // Top rotating dish antenna
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(0, -16);
+      ctx.lineTo(0, -28);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, -29, 10, Math.PI * 1.15, Math.PI * 1.85);
+      ctx.stroke();
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.arc(0, -33, 2.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      ctx.restore();
+    }
+
+    _drawBeneGesseritShip(ctx, e, time) {
+      ctx.save();
+      ctx.translate(e.x, e.y);
+
+      // Shimmering downward Suspensor-Beam cone
+      const beamG = ctx.createLinearGradient(0, 48, 0, 210);
+      beamG.addColorStop(0, 'rgba(192, 132, 252, 0.36)');
+      beamG.addColorStop(0.6, 'rgba(168, 85, 247, 0.14)');
+      beamG.addColorStop(1, 'rgba(168, 85, 247, 0)');
+      ctx.fillStyle = beamG;
+      ctx.beginPath();
+      ctx.moveTo(-26, 56);
+      ctx.lineTo(26, 56);
+      ctx.lineTo(86, 215);
+      ctx.lineTo(-86, 215);
+      ctx.closePath();
+      ctx.fill();
+
+      // Orbiting mystical energy rings
+      ctx.strokeStyle = `rgba(232, 121, 249, ${0.42 + Math.sin(time * 3) * 0.18})`;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.ellipse(0, 12, 68, 16, Math.sin(time * 0.9) * 0.08, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = `rgba(253, 224, 71, ${0.35 + Math.cos(time * 2.5) * 0.14})`;
+      ctx.beginPath();
+      ctx.ellipse(0, -18, 52, 11, -Math.sin(time * 0.7) * 0.06, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Iconic dark obsidian-violet monolith / obelisk vessel
+      const mg = ctx.createLinearGradient(-40, 0, 40, 0);
+      mg.addColorStop(0, '#1e1033');
+      mg.addColorStop(0.45, '#4c1d95');
+      mg.addColorStop(0.7, '#2e1065');
+      mg.addColorStop(1, '#0f071c');
+      ctx.fillStyle = mg;
+      ctx.strokeStyle = '#a855f7';
+      ctx.lineWidth = 2;
+      ctx.shadowColor = '#c084fc';
+      ctx.shadowBlur = 18;
+      ctx.beginPath();
+      ctx.moveTo(0, -96);
+      ctx.lineTo(36, -34);
+      ctx.lineTo(44, 52);
+      ctx.lineTo(0, 82);
+      ctx.lineTo(-44, 52);
+      ctx.lineTo(-36, -34);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      // Glowing amethyst-gold Bene Gesserit geometric eye & rune seam
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, -68);
+      ctx.lineTo(0, 62);
+      ctx.stroke();
+
+      ctx.fillStyle = '#fdf4ff';
+      ctx.shadowColor = '#e879f9';
+      ctx.shadowBlur = 14;
+      ctx.beginPath();
+      ctx.moveTo(-18, -10);
+      ctx.quadraticCurveTo(0, -24, 18, -10);
+      ctx.quadraticCurveTo(0, 4, -18, -10);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#581c87';
+      ctx.beginPath();
+      ctx.arc(0, -10, 5.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.arc(0, -10, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      ctx.restore();
+    }
+
+    _drawHeighliner(ctx, e, time) {
+      ctx.save();
+      ctx.translate(e.x, e.y);
+
+      const hw = e.width * 0.5;
+      const hh = e.height * 0.5;
+
+      // Outer colossal hull halo
+      const halo = ctx.createRadialGradient(0, 0, 40, 0, 0, hw * 1.12);
+      halo.addColorStop(0, e.warped ? 'rgba(148, 163, 184, 0.14)' : 'rgba(34, 211, 238, 0.28)');
+      halo.addColorStop(0.6, e.warped ? 'rgba(0,0,0,0)' : 'rgba(139, 92, 246, 0.16)');
+      halo.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, hw * 1.16, hh * 1.55, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Monumental Guild Cylinder Shell (ribbed titanium-slate)
+      const hg = ctx.createLinearGradient(0, -hh, 0, hh);
+      hg.addColorStop(0, '#475569');
+      hg.addColorStop(0.28, '#1e293b');
+      hg.addColorStop(0.75, '#0f172a');
+      hg.addColorStop(1, '#334155');
+      ctx.fillStyle = hg;
+      ctx.strokeStyle = e.warped ? '#64748b' : '#fde047';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.roundRect(-hw, -hh, e.width, e.height, 44);
+      ctx.fill();
+      ctx.stroke();
+
+      // Ribbed armor bands
+      ctx.strokeStyle = 'rgba(203, 213, 225, 0.2)';
+      ctx.lineWidth = 3;
+      for (let rx = -hw + 52; rx < hw - 40; rx += 54) {
+        if (Math.abs(rx) < 92) continue;
+        ctx.beginPath();
+        ctx.moveTo(rx, -hh + 6);
+        ctx.lineTo(rx, hh - 6);
+        ctx.stroke();
+      }
+
+      // Glowing amber-gold Guild command lights along flanks
+      ctx.fillStyle = e.warped ? '#475569' : '#fbbf24';
+      for (let lx = -hw + 32; lx <= hw - 32; lx += 38) {
+        if (Math.abs(lx) < 100) continue;
+        ctx.fillRect(lx - 10, -hh + 14, 20, 4);
+        ctx.fillRect(lx - 10, hh - 18, 20, 4);
+      }
+
+      // Central swirling Spacefold Portal Bay
+      const pR = 58 + Math.sin(time * 4) * 3;
+      ctx.save();
+      const pg = ctx.createRadialGradient(0, 0, 4, 0, 0, pR);
+      if (e.warped) {
+        pg.addColorStop(0, '#1e293b');
+        pg.addColorStop(1, '#020617');
+      } else {
+        pg.addColorStop(0, '#ecfeff');
+        pg.addColorStop(0.28, '#22d3ee');
+        pg.addColorStop(0.62, '#8b5cf6');
+        pg.addColorStop(1, '#0c0a24');
+      }
+      ctx.fillStyle = pg;
+      ctx.shadowColor = e.warped ? '#334155' : '#22d3ee';
+      ctx.shadowBlur = e.warped ? 0 : 28;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, pR * 1.45, pR * 0.92, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      // Swirling golden-cyan fold rings inside portal
+      if (!e.warped) {
+        ctx.strokeStyle = 'rgba(254, 240, 138, 0.72)';
+        ctx.lineWidth = 2.2;
+        for (let i = 0; i < 3; i++) {
+          const rot = time * (1.8 + i * 0.6) + i * 2.1;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, pR * (0.45 + i * 0.32), pR * (0.28 + i * 0.18), Math.sin(rot) * 0.35, rot, rot + Math.PI * 1.25);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+
+      // Clear floating label above the Heighliner
+      if (!e.warped) {
+        ctx.save();
+        ctx.fillStyle = 'rgba(8, 16, 36, 0.85)';
+        ctx.strokeStyle = '#22d3ee';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.roundRect(-92, -hh - 36, 184, 26, 13);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#a5f3fc';
+        ctx.font = '900 12px "Segoe UI", system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('🌌 HIGHLINER WARP', 0, -hh - 23);
+        ctx.restore();
+      }
+
+      ctx.restore();
+    }
+
+    _drawWarpOverlay(ctx, w, h, game, time) {
+      const progress = 1 - Math.max(0, Math.min(1, game.warpTimer / (game.warpDuration || 1.65)));
+      const fadeIn = Math.min(1, progress * 3.5);
+      const target = game.warpTargetPlanet;
+
+      ctx.save();
+      // Deep cosmic indigo-black veil
+      const bg = ctx.createRadialGradient(w * 0.5, h * 0.5, 20, w * 0.5, h * 0.5, Math.max(w, h) * 0.72);
+      bg.addColorStop(0, `rgba(18, 12, 48, ${0.86 * fadeIn})`);
+      bg.addColorStop(0.55, `rgba(6, 10, 28, ${0.95 * fadeIn})`);
+      bg.addColorStop(1, `rgba(2, 4, 12, ${0.98 * fadeIn})`);
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, w, h);
+
+      // Converging radial hyperspace star streaks
+      const cx = w * 0.5;
+      const cy = h * 0.5;
+      const maxR = Math.hypot(w, h) * 0.62;
+      for (let i = 0; i < 42; i++) {
+        const ang = (i / 42) * Math.PI * 2 + time * 0.35;
+        const speed = ((progress * 2.2 + i * 0.13) % 1);
+        const r1 = 35 + speed * maxR * 0.8;
+        const r2 = r1 + 45 + speed * 140;
+        ctx.strokeStyle =
+          i % 3 === 0 ? 'rgba(103, 232, 249, 0.75)' : i % 3 === 1 ? 'rgba(192, 132, 252, 0.72)' : 'rgba(254, 240, 138, 0.72)';
+        ctx.lineWidth = 1.5 + speed * 2.5;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(ang) * r1, cy + Math.sin(ang) * r1);
+        ctx.lineTo(cx + Math.cos(ang) * r2, cy + Math.sin(ang) * r2);
+        ctx.stroke();
+      }
+
+      // Expanding Spacefold rings
+      for (let r = 0; r < 3; r++) {
+        const rp = (progress * 2.1 + r * 0.33) % 1;
+        ctx.strokeStyle = r === 0 ? `rgba(34, 211, 238, ${1 - rp})` : r === 1 ? `rgba(192, 132, 252, ${1 - rp})` : `rgba(253, 224, 71, ${1 - rp})`;
+        ctx.lineWidth = 5 * (1 - rp) + 1;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 24 + rp * Math.min(w, h) * 0.62, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Centered crisp Spacefold typography
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#67e8f9';
+      ctx.font = '800 13px "Segoe UI", system-ui, sans-serif';
+      ctx.fillText('RAUMFALTUNG AKTIV', cx, cy - 28);
+
+      ctx.fillStyle = '#fef08a';
+      ctx.shadowColor = '#22d3ee';
+      ctx.shadowBlur = 22;
+      const label = target ? `${target.icon} ZIEL: ${target.name.toUpperCase()}` : 'ZIEL: NEUE WELT';
+      ctx.font = `900 ${Math.min(40, Math.max(24, Math.round(w * 0.042)))}px "Segoe UI", system-ui, sans-serif`;
+      ctx.fillText(label, cx, cy + 12);
+      ctx.shadowBlur = 0;
+
+      if (target && target.subtitle) {
+        ctx.fillStyle = '#e2e8f0';
+        ctx.font = '700 14px "Segoe UI", system-ui, sans-serif';
+        ctx.fillText(target.subtitle, cx, cy + 48);
+      }
+
+      ctx.restore();
     }
 
     _drawJetstream(ctx, e, time) {

@@ -76,6 +76,8 @@
     }
 
     resetRun(newSeed = true, initialState = 'aim_angle') {
+      this.currentPlanetId = this.save.selectedPlanet || 'arrakis';
+      this.terrain.setPlanet(this.currentPlanetId);
       if (newSeed) {
         this.terrain.reset(Math.random() * 10000);
       } else {
@@ -85,7 +87,7 @@
       this.entities.reset();
 
       const startY = this.terrain.getY(CONFIG.LAUNCH_X) - 18;
-      this.state = initialState; // ready | aim_angle | aim_power | launching | flying | worm_ride | carryall_swing | engulfed | summary
+      this.state = initialState; // ready | aim_angle | aim_power | launching | flying | worm_ride | carryall_swing | warp | engulfed | summary
       this.aimPhase = 0;
       this.aimAngleDeg = 32;
       this.aimPower = 0.25;
@@ -118,11 +120,19 @@
       this.endReason = 'storm';
       this.quicksandTimer = 0;
 
-      // Active ride references
+      // Active ride & Spacefold Warp references
       this.activeWorm = null;
       this.wormRideTimer = 0;
       this.activeCarryall = null;
       this.carryallTimer = 0;
+      this.altitudePx = 0;
+      this.altitudeMeters = 0;
+      this.maxAltitudeMeters = 0;
+      this.atmosphereLayer = 'troposphere'; // troposphere | stratosphere | orbit
+      this.warpsThisRun = 0;
+      this.warpTimer = 0;
+      this.warpDuration = 1.65;
+      this.warpTargetPlanet = null;
 
       // Rotate out any completed missions before starting a fresh run
       let missionsChanged = false;
@@ -170,7 +180,10 @@
         drumSand: 0,
         rhythmHits: 0,
         spiceRun: 0,
-        bestCombo: 1
+        bestCombo: 1,
+        maxAltitude: 0,
+        orbitalHits: 0,
+        warps: 0
       };
       this.combo = 1;
       this.comboTimer = 0;
@@ -223,8 +236,29 @@
       return true;
     }
 
+    getCurrentPlanet() {
+      return window.TG.getPlanetById(this.currentPlanetId || this.save.selectedPlanet || 'arrakis');
+    }
+
+    selectPlanet(planetId) {
+      if (!Array.isArray(this.save.unlockedPlanets) || !this.save.unlockedPlanets.includes(planetId)) {
+        return false;
+      }
+      this.save.selectedPlanet = planetId;
+      window.TG.persistSave(this.save);
+      if (this.state === 'ready' || this.state === 'aim_angle' || this.state === 'aim_power') {
+        this.currentPlanetId = planetId;
+        this.terrain.setPlanet(planetId);
+      }
+      Audio.playLock();
+      this._vibrate(10);
+      this.onUIUpdate('planet');
+      return true;
+    }
+
     _awardSolari(amount, announceText = null) {
-      const gained = Math.max(1, Math.round(amount));
+      const planet = this.getCurrentPlanet();
+      const gained = Math.max(1, Math.round(amount * (planet.solariMult || 1)));
       this.solariThisRun += gained;
       this.save.solari += gained;
       if (announceText) {
@@ -469,9 +503,10 @@
 
       // Clutch mid-air OR ground-escape wing flap (even inside quicksand!)
       if ((this.state === 'flying' || this.state === 'launching') && this.flapsRemaining > 0) {
+        const wingsLv = this.getUpgradeLevel('wings');
         this.flapsRemaining -= 1;
-        this.player.vy = Math.min(this.player.vy - 245, -310);
-        this.player.vx = Math.max(this.player.vx + 95, 340);
+        this.player.vy = Math.min(this.player.vy - (245 + wingsLv * 12), -(310 + wingsLv * 14));
+        this.player.vx = Math.max(this.player.vx + 95 + wingsLv * 6, 340);
         this.player.onGround = false;
         this.player.stallTimer = 0;
         this.quicksandTimer = 0;
@@ -592,7 +627,8 @@
     }
 
     _awardSpice(amount) {
-      const gained = Math.max(1, Math.round(amount));
+      const planet = this.getCurrentPlanet();
+      const gained = Math.max(1, Math.round(amount * (planet.spiceMult || 1)));
       this.spiceThisRun += gained;
       this.save.spice += gained;
       this._recordRunStat('spiceRun', this.spiceThisRun, true);
@@ -611,6 +647,18 @@
       if (this.hitStop > 0) {
         this.hitStop -= dt;
         this.particles.update(dt * 0.35);
+        return;
+      }
+
+      if (this.state === 'warp') {
+        this.warpTimer -= dt;
+        this.particles.update(dt);
+        Audio.updateContinuous(1050, false, 99, false);
+        if (this.warpTimer <= 0) {
+          this._completePlanetWarp();
+        } else {
+          this.onUIUpdate('hud');
+        }
         return;
       }
 
@@ -748,9 +796,35 @@
         this._checkEntityCollisions();
       }
 
-      // Track distance, record, speed, Solari milestones & missions
+      // Track distance, altitude, atmosphere layers, record, speed, Solari milestones & missions
       const curDist = Math.max(0, this.player.x / CONFIG.PIXELS_PER_METER);
       if (curDist > this.distance) this.distance = curDist;
+      this.altitudePx = Math.max(0, this.terrain.getY(this.player.x) - this.player.y);
+      this.altitudeMeters = Math.round(this.altitudePx / CONFIG.PIXELS_PER_METER);
+      if (this.altitudeMeters > this.maxAltitudeMeters) {
+        this.maxAltitudeMeters = this.altitudeMeters;
+      }
+      this._recordRunStat('maxAltitude', this.altitudeMeters, true);
+
+      const nextLayer =
+        this.altitudeMeters >= 125
+          ? 'orbit'
+          : this.altitudeMeters >= 55
+            ? 'stratosphere'
+            : 'troposphere';
+      if (nextLayer !== this.atmosphereLayer) {
+        const prevLayer = this.atmosphereLayer;
+        this.atmosphereLayer = nextLayer;
+        if (nextLayer === 'orbit' && prevLayer !== 'orbit') {
+          this.particles.spawnRing(this.player.x, this.player.y, 16, 128, '#22d3ee', 0.55, 5);
+          this.particles.spawnCallout(this.player.x, this.player.y - 54, '✦ ORBIT ERREICHT! HIGHLINER VORAUS!', '#67e8f9', 1.18, 1.8);
+          Audio.playNewRecord();
+        } else if (nextLayer === 'stratosphere' && prevLayer === 'troposphere') {
+          this.particles.spawnCallout(this.player.x, this.player.y - 48, '🌌 STRATOSPHÄRE ERREICHT!', '#a5b4fc', 1.08, 1.5);
+          Audio.playSolariCollect();
+        }
+      }
+
       this._recordRunStat('distance', Math.floor(this.distance), true);
       while (this.distance >= this.nextSolariMilestone) {
         this._awardSolari(10, `◉ +10 SOLARI (${this.nextSolariMilestone} m)`);
@@ -878,6 +952,7 @@
       const p = this.player;
       const wingsLv = this.getUpgradeLevel('wings');
       const skidsLv = this.getUpgradeLevel('skids');
+      const planet = this.getCurrentPlanet();
       const steps = 2;
       const sdt = dt / steps;
 
@@ -885,7 +960,13 @@
       p.diveLerp += ((diving ? 1 : 0) - p.diveLerp) * Math.min(1, dt * 12);
 
       for (let s = 0; s < steps; s++) {
-        const gravScale = this.spiceTranceTimer > 0 ? 0.58 : 1.0;
+        const altPx = Math.max(0, this.terrain.getY(p.x) - p.y);
+        const stratT = clamp((altPx - 640) / 560, 0, 1);
+        const orbitT = clamp((altPx - 1280) / 480, 0, 1);
+        const gravScale =
+          (planet.gravityMult || 1) *
+          (1 - stratT * 0.16 - orbitT * 0.28) *
+          (this.spiceTranceTimer > 0 ? 0.58 : 1.0);
         let ax = 0;
         let ay = CONFIG.GRAVITY * gravScale;
 
@@ -894,9 +975,9 @@
           const liftBonus = 1 + wingsLv * 0.16;
           const glideFactor = p.vy > 0 ? 0.24 : 0.07;
           const diveSuppress = diving ? 0.15 : 1.0;
-          ay -= Math.min(275 * liftBonus, p.vx * glideFactor * liftBonus) * diveSuppress;
+          ay -= Math.min(295 * liftBonus, p.vx * glideFactor * liftBonus) * diveSuppress;
           if (p.vy > 40 && !diving) {
-            ax += Math.min(115, p.vy * 0.12 * (1 + wingsLv * 0.1));
+            ax += Math.min(125, p.vy * 0.12 * (1 + wingsLv * 0.1));
           }
         }
 
@@ -906,15 +987,15 @@
           ax += 65;
         }
 
-        const dragReduction = 1 - wingsLv * 0.07;
-        ax -= p.vx * Math.abs(p.vx) * CONFIG.AIR_DRAG_X * dragReduction;
-        ay -= p.vy * Math.abs(p.vy) * CONFIG.AIR_DRAG_Y * dragReduction;
+        const dragReduction = (planet.dragMult || 1) * (1 - wingsLv * 0.065) * (1 - stratT * 0.26 - orbitT * 0.28);
+        ax -= p.vx * Math.abs(p.vx) * CONFIG.AIR_DRAG_X * Math.max(0.25, dragReduction);
+        ay -= p.vy * Math.abs(p.vy) * CONFIG.AIR_DRAG_Y * Math.max(0.25, dragReduction);
 
         p.vx += ax * sdt;
         p.vy += ay * sdt;
-        // Clamp extreme velocities safely
-        p.vx = clamp(p.vx, -180, 1680);
-        p.vy = clamp(p.vy, -1180, 1080);
+        // Clamp extreme velocities safely (expanded for Stratosphere/Orbit climbs!)
+        p.vx = clamp(p.vx, -180, 1950);
+        p.vy = clamp(p.vy, -1450, 1180);
 
         p.x += p.vx * sdt;
         p.y += p.vy * sdt;
@@ -1551,18 +1632,136 @@
               this.particles.spawnCallout(e.x, e.y - 44, pick(['⚡ EMP-SCHOCK! GEBREMST!', '⚡ BRZZZT! TEMPO WEG!']), '#fca5a5', 1.05);
             }
           }
+        } else if (e.type === 'weather_sat') {
+          const d = Math.hypot(p.x - e.x, p.y - e.y);
+          if (d < e.radius + 34) {
+            e.cooldown = 1.6;
+            this.discover('weather_sat');
+            this._bumpCombo(4);
+            this._awardSpice(6);
+            this._awardSolari(12);
+            this._recordRunStat('orbitalHits', 1);
+            p.vx = Math.max(p.vx + 240, 880);
+            p.vy = Math.min(p.vy - 340, -680);
+            p.onGround = false;
+            this.launchFlameTimer = 0.7;
+            this.shake = 10;
+            Audio.playSatelliteBoost();
+            this._vibrate([16, 14, 22]);
+            this.particles.spawnRing(e.x, e.y, 12, 120, '#38bdf8', 0.45, 5);
+            this.particles.burstSparks(e.x, e.y, '#7dd3fc', 22);
+            this.particles.spawnCallout(e.x, e.y - 46, '🛰 WETTERSATELLIT! AUF IN DEN ORBIT!', '#7dd3fc', 1.16, 1.5);
+            this._addDynamoCharge(1.0, e.x, e.y);
+          }
+        } else if (e.type === 'bg_ship') {
+          if (Math.abs(p.x - e.x) < e.width * 0.72 && Math.abs(p.y - e.y) < e.height * 0.72) {
+            e.cooldown = 2.0;
+            this.discover('bg_ship');
+            this._bumpCombo(5);
+            this._awardSpice(10);
+            this._awardSolari(20);
+            this._recordRunStat('orbitalHits', 1);
+            this.spiceTranceTimer = Math.max(this.spiceTranceTimer, 3.5);
+            p.vx = Math.max(p.vx + 320, 1080);
+            p.vy = -820;
+            p.onGround = false;
+            this.launchFlameTimer = 0.85;
+            this.shake = 12;
+            Audio.playBeneGesserit();
+            this._vibrate([20, 18, 28]);
+            this.particles.spawnRing(e.x, e.y, 18, 160, '#c084fc', 0.55, 6);
+            this.particles.burstSparks(e.x, e.y, '#e879f9', 26);
+            this.particles.spawnCallout(e.x, e.y - 68, '👁 BENE-GESSERIT-SCHUB! KURS ORBIT!', '#f0abfc', 1.22, 1.7);
+            this._addDynamoCharge(1.0, e.x, e.y);
+          }
+        } else if (e.type === 'heighliner' && !e.warped) {
+          if (Math.abs(p.x - e.x) < e.width * 0.42 && Math.abs(p.y - e.y) < e.height * 0.65) {
+            this._startPlanetWarp(e);
+            return;
+          }
         }
       }
+    }
+
+    _startPlanetWarp(heighliner) {
+      const cycle = ['arrakis', 'caladan', 'giedi_prime', 'salusa_secundus'];
+      const curIdx = cycle.indexOf(this.currentPlanetId);
+      const nextId = cycle[(curIdx + 1) % cycle.length];
+      const nextPlanet = window.TG.getPlanetById(nextId);
+
+      heighliner.warped = true;
+      this.discover('heighliner');
+      if (nextPlanet.codexId) this.discover(nextPlanet.codexId);
+      if (!this.save.unlockedPlanets.includes(nextPlanet.id)) {
+        this.save.unlockedPlanets.push(nextPlanet.id);
+      }
+
+      this.warpsThisRun += 1;
+      this.save.totalWarps = (this.save.totalWarps || 0) + 1;
+      this._awardSpice(25);
+      this._awardSolari(50);
+      this._recordRunStat('warps', 1);
+      window.TG.persistSave(this.save);
+
+      this.state = 'warp';
+      this.warpTimer = 1.65;
+      this.warpDuration = 1.65;
+      this.warpTargetPlanet = nextPlanet;
+      this.isDiving = false;
+      this.shake = 16;
+      Audio.playSpacefoldWarp();
+      this._vibrate([25, 20, 35, 20, 50]);
+      this.onUIUpdate('warp');
+    }
+
+    _completePlanetWarp() {
+      const target = this.warpTargetPlanet || window.TG.PLANETS[0];
+      this.currentPlanetId = target.id;
+      this.terrain.setPlanet(this.currentPlanetId);
+
+      const p = this.player;
+      p.y = this.terrain.getY(p.x) - 520;
+      p.vx = 1120;
+      p.vy = -120;
+      p.angle = -0.1;
+      p.onGround = false;
+      p.wasOnGround = false;
+      p.stallTimer = 0;
+      this.quicksandTimer = 0;
+      this.launchFlameTimer = 1.0;
+      this.spiceTranceTimer = 2.6;
+      this.flapsRemaining = this.maxFlaps;
+      this.shieldCharges = Math.min(4, this.shieldCharges + 1);
+      this.stormX = p.x - 1700;
+
+      // Clear immediate hazards ahead of the drop-in zone
+      const ents = this.entities.entities;
+      for (let i = 0; i < ents.length; i++) {
+        const e = ents[i];
+        if ((e.type === 'rock' || e.type === 'harvester' || e.type === 'drone') && e.x > p.x - 120 && e.x < p.x + 900) {
+          e.dead = true;
+        }
+      }
+
+      this.state = 'flying';
+      this.warpTargetPlanet = null;
+      this.particles.spawnRing(p.x, p.y, 18, 220, target.accent || '#22d3ee', 0.65, 6);
+      this.particles.burstSparks(p.x, p.y, target.accent || '#67e8f9', 30);
+      this.particles.spawnCallout(p.x, p.y - 58, `🌌 WILLKOMMEN AUF ${target.name.toUpperCase()}!`, '#fef08a', 1.28, 2.1);
+      this.onUIUpdate('planet');
     }
 
     _updateStorm(dt) {
       const p = this.player;
       const playerSpeed = Math.hypot(p.vx, p.vy);
       const isRiding = this.state === 'worm_ride' || this.state === 'carryall_swing';
+      const inHighAlt = this.altitudePx > 600;
 
-      // Cozy storm pacing: stays calm while gliding smoothly, wakes up when slowing down!
+      // Cozy storm pacing: stays calm while gliding smoothly or flying in Stratosphere/Orbit!
       let stormSpeed;
-      if (!isRiding && (playerSpeed < 220 || (p.onGround && p.vx < 180) || p.stallTimer > 0.2)) {
+      if (inHighAlt) {
+        stormSpeed = CONFIG.STORM_BASE_SPEED;
+      } else if (!isRiding && (playerSpeed < 220 || (p.onGround && p.vx < 180) || p.stallTimer > 0.2)) {
         stormSpeed = 240 + (220 - Math.min(220, playerSpeed)) * 1.5;
         if (p.stallTimer > 0.7) stormSpeed = Math.max(stormSpeed, 560);
       } else {
@@ -1571,16 +1770,18 @@
 
       this.stormX += stormSpeed * dt;
 
-      // Calm rubber-banding: never chases too far off-screen, never punishes fast players
+      // Calm rubber-banding: never chases too far off-screen, never punishes fast/high players
       const gap = p.x - this.stormX;
       if (gap > 1900) {
         this.stormX = p.x - 1900;
+      } else if (inHighAlt && gap < 560) {
+        this.stormX = p.x - 560;
       } else if (gap < 420 && (p.vx > 240 || isRiding) && this.elapsed > 1.2) {
         this.stormX = p.x - 420;
       }
 
       // Caught by the Coriolis storm!
-      if (this.stormX >= p.x - 16) {
+      if (!inHighAlt && this.stormX >= p.x - 16) {
         this.state = 'engulfed';
         this.endReason = 'storm';
         this.engulfTimer = 0.85;
@@ -1598,6 +1799,9 @@
       if (finalDist > this.save.bestDistance) {
         this.save.bestDistance = finalDist;
         this.isNewRecord = true;
+      }
+      if (this.maxAltitudeMeters > (this.save.bestAltitude || 0)) {
+        this.save.bestAltitude = this.maxAltitudeMeters;
       }
       // Modest distance-based bonus Spice & Solari for multi-run progression
       const bonusSpice = Math.floor(finalDist * 0.03);
@@ -1626,7 +1830,7 @@
           ? 0.62
           : isPreFlight
             ? 0.88
-            : clamp(1.0 - altitude * 0.00072 - Math.max(0, Math.hypot(p.vx, p.vy) - 520) * 0.00018, 0.56, 0.98);
+            : clamp(1.0 - altitude * 0.00038 - Math.max(0, Math.hypot(p.vx, p.vy) - 520) * 0.00014, 0.48, 0.98);
 
       const viewportScale = isPortrait
         ? clamp(vw / 820, 0.44, 0.88)
@@ -1652,7 +1856,12 @@
       } else {
         const rawLeadX = clamp(p.vx * 0.28 + 165, 130, 340);
         leadX = Math.min(rawLeadX, halfWorldW * (isPortrait ? 0.52 : 0.48));
-        targetY = Math.min(gy - 110, p.y - 25 + Math.min(90, altitude * 0.18));
+        if (altitude > 520) {
+          const blendDown = 1 - clamp((altitude - 420) / 380, 0, 1);
+          targetY = Math.min(gy - 110, p.y - 18 + Math.max(0, 75 * blendDown));
+        } else {
+          targetY = Math.min(gy - 110, p.y - 25 + Math.min(90, altitude * 0.18));
+        }
       }
 
       return {

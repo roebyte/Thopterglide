@@ -12,7 +12,7 @@
   <link rel="icon" type="image/svg+xml" href="assets/icon.svg" />
   <link rel="icon" href="favicon.ico" sizes="any" />
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
-  <link rel="stylesheet" href="styles.css?v=4" />
+  <link rel="stylesheet" href="styles.css?v=5" />
 </head>
 <body>
   <div id="app">
@@ -101,6 +101,7 @@
       <span id="buff-worm" class="buff-chip buff-worm hidden">◈ SHAI-HULUD RITT</span>
       <span id="buff-carryall" class="buff-chip buff-carryall hidden">◈ CARRYALL-SCHLEUDER</span>
       <span id="buff-special" class="buff-chip buff-special hidden">⚡ SPEZIAL-ZONE: DÜNEN-CHAOS!</span>
+      <span id="buff-altitude" class="buff-chip buff-altitude hidden">🌌 STRATOSPHÄRE</span>
       <span id="buff-dive" class="buff-chip buff-dive hidden">⬇ STURZFLUG (NASE UNTEN)</span>
     </div>
 
@@ -138,6 +139,8 @@
           </div>
         </div>
 
+        <div id="planet-selector" class="planet-selector" aria-label="Startplanet wählen"></div>
+
         <div class="title-primary-action">
           <button id="btn-start-flight" class="btn btn-primary btn-start" type="button">
             <span>▶ FLUG STARTEN</span>
@@ -156,7 +159,7 @@
           </button>
           <button id="btn-open-codex" class="btn btn-secondary" type="button">
             <span>✦ Kodex</span>
-            <span id="codex-counter" class="btn-meta">0/16</span>
+            <span id="codex-counter" class="btn-meta">0/22</span>
           </button>
           <button id="btn-start-fullscreen" class="btn btn-secondary hidden" type="button">
             <span>⛶ Vollbild</span>
@@ -199,6 +202,7 @@
           <div>
             <div id="summary-eyebrow" class="modal-eyebrow">VOM STURM VERSCHLUCKT</div>
             <h2 id="summary-heading">Flugbericht</h2>
+            <div id="summary-altitude-note" class="summary-altitude-note"></div>
           </div>
           <div id="summary-record-badge" class="record-badge hidden">★ NEUE BESTMARKE!</div>
         </div>
@@ -305,7 +309,7 @@
             <div id="missions-list" class="missions-list"></div>
             <div class="solari-tips">
               <strong>So verdienst du zusätzlich Solari (◉):</strong>
-              <span>250m-Meilensteine (+10) • Sandwurm (+15 / Kolossal +40) • Harvester-Bounce (+12) • Takt-Impuls (+8) • Perfekte Zündung (+6) • Perfekter Sturzflug (+5) • Distanz-Bonus am Flugende</span>
+              <span>250m-Meilensteine (+10) • Sandwurm (+15 / Kolossal +40) • Harvester-Bounce (+12) • Wettersatellit (+12) • Bene Gesserit (+20) • Highliner-Warp (+50) • Takt-Impuls (+8) • Sturzflug (+5)</span>
             </div>
           </div>
         </div>
@@ -327,7 +331,7 @@
           <div class="wallet-pill">Spice: <strong id="workshop-wallet">✦ 0</strong></div>
         </div>
         <div class="modal-body">
-          <p class="modal-lead">Investiere gesammeltes Melange in Triebwerk, Libellen-Flügel, Gleit-Rumpf und Schutzsysteme.</p>
+          <p class="modal-lead">Investiere gesammeltes Melange in Triebwerk, Libellen-Flügel, Gleit-Rumpf und Schutzsysteme — hoch genug gelevelt geht es bis in den Orbit!</p>
           <div id="workshop-upgrades" class="upgrades-grid"></div>
         </div>
         <div class="modal-footer modal-footer-split">
@@ -343,12 +347,12 @@
         <div class="modal-header">
           <div>
             <div class="modal-eyebrow">FELDDATENBANK</div>
-            <h2 id="codex-heading">Arrakis-Kodex</h2>
+            <h2 id="codex-heading">Arrakis- &amp; Orbit-Kodex</h2>
           </div>
-          <div class="wallet-pill">Entdeckt: <strong id="codex-progress">0 / 16</strong></div>
+          <div class="wallet-pill">Entdeckt: <strong id="codex-progress">0 / 22</strong></div>
         </div>
         <div class="modal-body">
-          <p class="modal-lead">Jede Begegnung in der Wüste wird automatisch gespeichert. Kannst du alle Phänomene entdecken?</p>
+          <p class="modal-lead">Jede Begegnung in der Wüste und im Orbit wird automatisch gespeichert. Kannst du alle Phänomene &amp; Planeten entdecken?</p>
           <div id="codex-grid" class="codex-grid"></div>
         </div>
         <div class="modal-footer">
@@ -358,13 +362,13 @@
     </section>
   </div>
 
-  <script src="src/config.js?v=4"></script>
-  <script src="src/audio.js?v=4"></script>
-  <script src="src/terrain.js?v=4"></script>
-  <script src="src/particles.js?v=4"></script>
-  <script src="src/entities.js?v=4"></script>
-  <script src="src/renderer.js?v=4"></script>
-  <script src="src/game.js?v=4"></script>
-  <script src="src/main.js?v=4"></script>
+  <script src="src/config.js?v=5"></script>
+  <script src="src/audio.js?v=5"></script>
+  <script src="src/terrain.js?v=5"></script>
+  <script src="src/particles.js?v=5"></script>
+  <script src="src/entities.js?v=5"></script>
+  <script src="src/renderer.js?v=5"></script>
+  <script src="src/game.js?v=5"></script>
+  <script src="src/main.js?v=5"></script>
 </body>
 </html>

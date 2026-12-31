@@ -80,7 +80,12 @@
     pruneBehind(minX) {
       this.entities = this.entities.filter((e) => {
         if (e.dead && !e.keepAfterUse) return false;
-        const rightEdge = e.type === 'sandworm' ? e.x + e.length : e.x + 140;
+        const rightEdge =
+          e.type === 'sandworm'
+            ? e.x + e.length
+            : e.type === 'heighliner'
+              ? e.x + 320
+              : e.x + 140;
         return rightEdge >= minX;
       });
     }
@@ -152,6 +157,60 @@
         phase: Math.random() * Math.PI * 2,
         cooldown: 0,
         dead: false
+      });
+    }
+
+    spawnWeatherSat(x, yOffset = 820) {
+      const gy = this.terrain.getY(x);
+      this.entities.push({
+        id: this._id(),
+        type: 'weather_sat',
+        x,
+        y: gy - yOffset,
+        baseY: gy - yOffset,
+        vx: -36,
+        radius: 34,
+        phase: Math.random() * Math.PI * 2,
+        cooldown: 0,
+        dead: false,
+        keepAfterUse: true
+      });
+    }
+
+    spawnBeneGesseritShip(x, yOffset = 1140) {
+      const gy = this.terrain.getY(x);
+      this.entities.push({
+        id: this._id(),
+        type: 'bg_ship',
+        x,
+        y: gy - yOffset,
+        baseY: gy - yOffset,
+        vx: -18,
+        width: 126,
+        height: 185,
+        phase: Math.random() * Math.PI * 2,
+        cooldown: 0,
+        dead: false,
+        keepAfterUse: true
+      });
+    }
+
+    spawnHeighliner(x, yOffset = 1620) {
+      const gy = this.terrain.getY(x);
+      this.entities.push({
+        id: this._id(),
+        type: 'heighliner',
+        x,
+        y: gy - yOffset,
+        baseY: gy - yOffset,
+        vx: -12,
+        width: 440,
+        height: 150,
+        phase: Math.random() * Math.PI * 2,
+        cooldown: 0,
+        warped: false,
+        dead: false,
+        keepAfterUse: true
       });
     }
 
@@ -243,6 +302,9 @@
           cooldown: 0,
           dead: false
         });
+        this.spawnWeatherSat(startX + 1120, 820);
+        this.spawnBeneGesseritShip(startX + 1780, 1140);
+        this.spawnHeighliner(startX + 2260, 1620);
         return;
       }
 
@@ -315,6 +377,7 @@
             });
           }
         }
+        this._populateOrbitalLayer(chunkIndex, startX);
         return;
       }
 
@@ -444,6 +507,28 @@
           this.spawnWindCell(ax, alt);
         }
       }
+
+      // Stratosphere & Orbit layer for chunk >= 2
+      this._populateOrbitalLayer(chunkIndex, startX);
+    }
+
+    _populateOrbitalLayer(chunkIndex, startX) {
+      const satCount = this._rand(chunkIndex * 71 + 3) < 0.5 ? 2 : 1;
+      for (let i = 0; i < satCount; i++) {
+        const sx = startX + 420 + i * 1150 + this._rand(chunkIndex * 83 + i * 19) * 560;
+        const salt = 720 + this._rand(chunkIndex * 97 + i * 11) * 320;
+        this.spawnWeatherSat(sx, salt);
+      }
+
+      if (this._rand(chunkIndex * 103 + 7) < 0.85) {
+        const bx = startX + 860 + this._rand(chunkIndex * 109 + 5) * 980;
+        const balt = 1020 + this._rand(chunkIndex * 113 + 9) * 340;
+        this.spawnBeneGesseritShip(bx, balt);
+      }
+
+      const hx = startX + 1220 + this._rand(chunkIndex * 127 + 13) * 920;
+      const halt = 1520 + this._rand(chunkIndex * 131 + 17) * 300;
+      this.spawnHeighliner(hx, halt);
     }
 
     update(dt, playerX) {
@@ -465,6 +550,21 @@
         if (e.type === 'carryall') {
           e.x += e.vx * dt;
           e.y = e.baseY + Math.sin(e.phase * 1.4) * 14;
+        }
+
+        if (e.type === 'weather_sat') {
+          e.x += e.vx * dt;
+          e.y = e.baseY + Math.sin(e.phase * 1.2) * 18;
+        }
+
+        if (e.type === 'bg_ship') {
+          e.x += e.vx * dt;
+          e.y = e.baseY + Math.sin(e.phase * 0.85) * 16;
+        }
+
+        if (e.type === 'heighliner') {
+          e.x += e.vx * dt;
+          e.y = e.baseY + Math.sin(e.phase * 0.45) * 12;
         }
 
         if (e.type === 'drone' && !e.dead) {

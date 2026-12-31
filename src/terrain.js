@@ -26,7 +26,13 @@
 
   class Terrain {
     constructor(seed = 1) {
+      this.planetId = 'arrakis';
       this.reset(seed);
+    }
+
+    setPlanet(planetId) {
+      const planet = window.TG.getPlanetById ? window.TG.getPlanetById(planetId) : null;
+      this.planetId = planet ? planet.id : 'arrakis';
     }
 
     reset(seed = Math.random() * 10000) {
@@ -199,18 +205,20 @@
 
     getBiome(distMeters) {
       const d = Math.max(0, distMeters);
-      let a = BIOMES[0];
-      let b = BIOMES[BIOMES.length - 1];
+      const planet = window.TG.getPlanetById ? window.TG.getPlanetById(this.planetId) : null;
+      const list = planet && Array.isArray(planet.biomes) && planet.biomes.length > 0 ? planet.biomes : BIOMES;
+      let a = list[0];
+      let b = list[list.length - 1];
 
-      for (let i = 0; i < BIOMES.length - 1; i++) {
-        if (d >= BIOMES[i].at && d <= BIOMES[i + 1].at) {
-          a = BIOMES[i];
-          b = BIOMES[i + 1];
+      for (let i = 0; i < list.length - 1; i++) {
+        if (d >= list[i].at && d <= list[i + 1].at) {
+          a = list[i];
+          b = list[i + 1];
           break;
         }
       }
-      if (d >= BIOMES[BIOMES.length - 1].at) {
-        a = BIOMES[BIOMES.length - 1];
+      if (d >= list[list.length - 1].at) {
+        a = list[list.length - 1];
         b = a;
       }
 
@@ -218,6 +226,8 @@
       const t = span > 0 ? smoothstep((d - a.at) / span) : 0;
 
       return {
+        planetId: planet ? planet.id : 'arrakis',
+        planetName: planet ? planet.name : 'Arrakis',
         name: t < 0.5 ? a.name : b.name,
         skyTop: lerpColor(a.skyTop, b.skyTop, t),
         skyMid: lerpColor(a.skyMid, b.skyMid, t),
