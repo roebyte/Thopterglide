@@ -40,10 +40,22 @@
       this.phase1 = (seed * 0.317) % (Math.PI * 2);
       this.phase2 = (seed * 0.713) % (Math.PI * 2);
       this.phase3 = (seed * 1.191) % (Math.PI * 2);
-      this.zones = []; // { type: 'drum_sand' | 'quicksand' | 'spice_field', x1, x2 }
+      this.zones = []; // { type: 'drum_sand' | 'quicksand' | 'spice_field' | 'oil_slick' | 'lava_fissure', x1, x2 }
       this.generatedChunkMax = -1;
       // Pre-generate opening chunks
       this.ensureGenerated(4800);
+    }
+
+    resetFromX(startX, newSeed = false) {
+      if (newSeed) {
+        this.seed = Math.random() * 10000;
+        this.phase1 = (this.seed * 0.317) % (Math.PI * 2);
+        this.phase2 = (this.seed * 0.713) % (Math.PI * 2);
+        this.phase3 = (this.seed * 1.191) % (Math.PI * 2);
+      }
+      this.zones = [];
+      this.generatedChunkMax = Math.max(-1, Math.floor(startX / CONFIG.CHUNK_SIZE) - 1);
+      this.ensureGenerated(startX + 4800);
     }
 
     _hash(n) {
@@ -53,10 +65,33 @@
 
     /**
      * World coordinates: y increases downward.
-     * Launch perch at x = 0 sits elevated at y ≈ -155.
-     * Opening downhill dune sweeps down to a natural launch crest around x = 760.
+     * Launch perch at x = 0 sits elevated at y ≈ -155 (Arrakis only).
      */
     getY(x) {
+      if (this.planetId === 'caladan') {
+        return (
+          24 +
+          Math.sin(x * 0.0052 + this.phase1) * 44 +
+          Math.cos(x * 0.011 + this.phase2) * 18
+        );
+      }
+      if (this.planetId === 'giedi_prime') {
+        return (
+          20 +
+          Math.sin(x * 0.0048 + this.phase1) * 82 +
+          Math.cos(x * 0.0105 + this.phase2) * 38 +
+          Math.sin(x * 0.0022 - this.phase3) * 42
+        );
+      }
+      if (this.planetId === 'salusa_secundus') {
+        return (
+          22 +
+          Math.sin(x * 0.0050 + this.phase1) * 88 +
+          Math.cos(x * 0.012 - this.phase2) * 40 +
+          Math.sin(x * 0.0024 + this.phase3) * 46
+        );
+      }
+
       // Base procedural rolling Arrakis dunes
       const env = 0.78 + 0.34 * Math.sin(x * 0.00055 + this.phase3);
       const base =
@@ -108,7 +143,7 @@
     }
 
     isSpecialChunk(chunkIndex) {
-      return chunkIndex === 5 || (chunkIndex > 5 && (chunkIndex - 5) % CONFIG.SPECIAL_ZONE_INTERVAL === 0);
+      return this.planetId === 'arrakis' && (chunkIndex === 5 || (chunkIndex > 5 && (chunkIndex - 5) % CONFIG.SPECIAL_ZONE_INTERVAL === 0));
     }
 
     _generateChunkZones(chunkIndex) {
@@ -116,7 +151,46 @@
       const startX = chunkIndex * CONFIG.CHUNK_SIZE;
       const endX = startX + CONFIG.CHUNK_SIZE;
 
-      // Chunk 0: welcoming drum sand strip + authentic surface Spice Field right after the first landing!
+      // Caladan: pure ocean water (handled by getSurfaceType returning 'water')
+      if (this.planetId === 'caladan') return;
+
+      // Giedi Prime: oil slick speed ramps only (no Spice / Drum Sand!)
+      if (this.planetId === 'giedi_prime') {
+        let oilPlaced = 0;
+        for (let x = startX + 200; x < endX - 240; x += 120) {
+          const s = this.getSlope(x);
+          const r = this._hash(x * 0.019 + chunkIndex * 4.3);
+          if (oilPlaced < 3 && s > -0.25 && s < 0.42 && r > 0.42) {
+            const half = 110 + this._hash(x + 13) * 60;
+            const z = { type: 'oil_slick', x1: x - half, x2: x + half };
+            if (!this._overlaps(z)) {
+              this.zones.push(z);
+              oilPlaced++;
+            }
+          }
+        }
+        return;
+      }
+
+      // Salusa Secundus: glowing volcanic lava fissures only (no Spice / Drum Sand!)
+      if (this.planetId === 'salusa_secundus') {
+        let lavaPlaced = 0;
+        for (let x = startX + 240; x < endX - 260; x += 140) {
+          const y = this.getY(x);
+          const r = this._hash(x * 0.021 + chunkIndex * 5.1);
+          if (lavaPlaced < 2 && y > 30 && r > 0.46) {
+            const half = 95 + this._hash(x + 27) * 55;
+            const z = { type: 'lava_fissure', x1: x - half, x2: x + half };
+            if (!this._overlaps(z)) {
+              this.zones.push(z);
+              lavaPlaced++;
+            }
+          }
+        }
+        return;
+      }
+
+      // Arrakis ONLY: welcoming drum sand strip + authentic surface Spice Field in Chunk 0!
       if (chunkIndex === 0) {
         this.zones.push({ type: 'drum_sand', x1: 580, x2: 810 });
         this.zones.push({ type: 'spice_field', x1: 1100, x2: 1480 });
@@ -136,7 +210,7 @@
         const r = this._hash(x * 0.017 + chunkIndex * 3.1);
         const y = this.getY(x);
 
-        // Authentic Spice Fields lying directly on the dune surface (beloved core feature!)
+        // Authentic Spice Fields lying directly on the Arrakis dune surface
         if (Math.abs(s) < 0.28 && spicePlaced < maxSpice && r > 0.34 && r < 0.66) {
           const half = 140 + this._hash(x + 19) * 85;
           const z = { type: 'spice_field', x1: x - half, x2: x + half };
@@ -182,11 +256,11 @@
       while (this.zones.length > 0 && this.zones[0].x2 < minX) {
         this.zones.shift();
       }
-      // Keep order clean if unsorted (rarely happens)
       this.zones = this.zones.filter((z) => z.x2 >= minX);
     }
 
     getSurfaceType(x) {
+      if (this.planetId === 'caladan') return 'water';
       for (let i = 0; i < this.zones.length; i++) {
         const z = this.zones[i];
         if (x >= z.x1 && x <= z.x2) return z.type;

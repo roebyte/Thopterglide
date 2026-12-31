@@ -76,15 +76,15 @@
     }
 
     resetRun(newSeed = true, initialState = 'aim_angle') {
-      this.currentPlanetId = this.save.selectedPlanet || 'arrakis';
-      this.terrain.setPlanet(this.currentPlanetId);
+      this.currentPlanetId = 'arrakis';
+      this.terrain.setPlanet('arrakis');
       if (newSeed) {
         this.terrain.reset(Math.random() * 10000);
       } else {
         this.terrain.reset(this.terrain.seed);
       }
       this.particles.reset();
-      this.entities.reset();
+      this.entities.reset('arrakis', null);
 
       const startY = this.terrain.getY(CONFIG.LAUNCH_X) - 18;
       this.state = initialState; // ready | aim_angle | aim_power | launching | flying | worm_ride | carryall_swing | warp | engulfed | summary
@@ -119,8 +119,9 @@
       this.crashTimer = 0;
       this.endReason = 'storm';
       this.quicksandTimer = 0;
+      this.waterSinkTimer = 0;
 
-      // Active ride & Spacefold Warp references
+      // Active ride, Orbital & Bonus Stage state
       this.activeWorm = null;
       this.wormRideTimer = 0;
       this.activeCarryall = null;
@@ -128,11 +129,18 @@
       this.altitudePx = 0;
       this.altitudeMeters = 0;
       this.maxAltitudeMeters = 0;
-      this.atmosphereLayer = 'troposphere'; // troposphere | stratosphere | orbit
+      this.atmosphereLayer = 'troposphere'; // troposphere | stratosphere | upper_stratosphere | orbit
       this.warpsThisRun = 0;
       this.warpTimer = 0;
       this.warpDuration = 1.65;
       this.warpTargetPlanet = null;
+      this.warpMode = 'to_bonus'; // to_bonus | to_arrakis
+      this.inBonusStage = false;
+      this.bonusStageLength = 0;
+      this.bonusStagePerfect = true;
+      this.bonusStageRewardSummary = '';
+      this.bonusResourcesThisRun = { caladan: 0, giedi: 0, salusa: 0 };
+      this.arrakisResume = null;
 
       // Rotate out any completed missions before starting a fresh run
       let missionsChanged = false;
@@ -178,12 +186,12 @@
         harvesters: 0,
         jetstreams: 0,
         drumSand: 0,
-        rhythmHits: 0,
         spiceRun: 0,
         bestCombo: 1,
         maxAltitude: 0,
         orbitalHits: 0,
-        warps: 0
+        warps: 0,
+        stagesCleared: 0
       };
       this.combo = 1;
       this.comboTimer = 0;
@@ -197,17 +205,12 @@
       this.spiceFieldPopupCount = 0;
       this.inSpecialZone = false;
 
-      // Charges from upgrades & unified Kinetic Dynamo / Rhythm Minigame
+      // Charges from upgrades & Ground-Duty + Escalating-Cost Kinetic Dynamo (no infinite minigame!)
       this.maxFlaps = 1 + this.getUpgradeLevel('flaps');
       this.flapsRemaining = this.maxFlaps;
-      this.flapChargeProgress = 0;
       this.flapDynamo = 0;
-      this.rhythmActive = false;
-      this.rhythmPhase = 0;
-      this.rhythmDir = 1;
-      this.rhythmCooldown = 0;
-      this.rhythmFeedbackTimer = 0;
-      this.rhythmFeedbackType = '';
+      this.dynamoRefillsThisRun = 0;
+      this.maxDynamoRefills = 4;
       this.shieldCharges = this.getUpgradeLevel('shield');
 
       const camTarget = this._getCameraTargets();
@@ -401,25 +404,47 @@
       return { pack, cards, totalRefund, bestRarity };
     }
 
+    getDynamoRequirement() {
+      const reqs = [1.0, 1.45, 2.0, 2.65];
+      return reqs[this.dynamoRefillsThisRun] || Infinity;
+    }
+
     _addDynamoCharge(amount, sourceX = this.player.x, sourceY = this.player.y) {
       if (amount <= 0) return;
+      if (this.dynamoRefillsThisRun >= this.maxDynamoRefills) {
+        this.flapDynamo = 0;
+        if (amount >= 0.9) {
+          this.player.vx += 75;
+          this.player.vy = Math.min(this.player.vy, -120);
+          this.particles.spawnCallout(sourceX, sourceY - 38, '⚡ DYNAMO-LIMIT! +TEMPO', '#6ee7b7', 0.95, 1.1);
+        }
+        return;
+      }
       this.flapDynamo += amount;
-      while (this.flapDynamo >= 1) {
-        this.flapDynamo -= 1;
+      while (this.dynamoRefillsThisRun < this.maxDynamoRefills && this.flapDynamo >= this.getDynamoRequirement()) {
+        const req = this.getDynamoRequirement();
+        this.flapDynamo -= req;
         if (this.flapsRemaining < this.maxFlaps) {
           this.flapsRemaining += 1;
-          this.rhythmActive = false;
-          this.rhythmCooldown = 0;
+          this.dynamoRefillsThisRun += 1;
           Audio.playNewRecord();
           this._vibrate(18);
           this.particles.spawnRing(this.player.x, this.player.y, 12, 85, '#34d399', 0.42, 4);
-          this.particles.spawnCallout(sourceX, sourceY - 38, '⚡ FLÜGELSCHLAG AUFGELADEN!', '#6ee7b7', 1.1, 1.35);
+          this.particles.spawnCallout(
+            sourceX,
+            sourceY - 38,
+            `⚡ FLÜGEL AUFGELADEN! (${this.dynamoRefillsThisRun}/${this.maxDynamoRefills})`,
+            '#6ee7b7',
+            1.08,
+            1.35
+          );
         } else {
-          this.player.vx += 125;
-          this.player.vy = Math.min(this.player.vy, -190);
-          this._awardSpice(4);
+          this.player.vx += 115;
+          this.player.vy = Math.min(this.player.vy, -165);
+          if (!this.inBonusStage) this._awardSpice(4);
           Audio.playSpiceCollect(this.combo + 3);
-          this.particles.spawnCallout(sourceX, sourceY - 38, '⚡ DYNAMO-ÜBERLADUNG! +TEMPO', '#6ee7b7', 1.05, 1.2);
+          this.particles.spawnCallout(sourceX, sourceY - 38, '⚡ DYNAMO-ÜBERLADUNG! +TEMPO', '#6ee7b7', 1.02, 1.2);
+          break;
         }
       }
     }
@@ -517,37 +542,6 @@
         this.particles.burstSparks(this.player.x, this.player.y + 10, '#fde68a', 10);
         this.particles.spawnCallout(this.player.x, this.player.y - 34, 'NOT-FLÜGELSCHLAG!', '#fde68a', 0.92);
         this.onUIUpdate('hud');
-      } else if (this.state === 'flying' && this.rhythmActive) {
-        if (this.rhythmPhase >= 0.68 && this.rhythmPhase <= 0.98) {
-          // Sweet-spot hit! Instant mini-boost + 1 full flap charge ready!
-          this.flapsRemaining = Math.min(this.maxFlaps, this.flapsRemaining + 1);
-          this.player.vy = Math.min(this.player.vy - 180, -240);
-          this.player.vx = Math.max(this.player.vx + 80, 320);
-          this.player.onGround = false;
-          this.player.stallTimer = 0;
-          this.quicksandTimer = 0;
-          this.player.flapAnim = 0.4;
-          this.rhythmActive = false;
-          this.rhythmCooldown = 0.4;
-          this.rhythmFeedbackType = 'hit';
-          this.rhythmFeedbackTimer = 0.45;
-          Audio.playNewRecord();
-          this._vibrate([12, 16, 20]);
-          this.particles.spawnRing(this.player.x, this.player.y, 12, 92, '#fde047', 0.4, 4);
-          this.particles.burstSparks(this.player.x, this.player.y, '#fde047', 14);
-          this.particles.spawnCallout(this.player.x, this.player.y - 40, '⚡ TAKT-IMPULS! +1 FLÜGEL! +8 ◉', '#fef08a', 1.12, 1.3);
-          this._awardSolari(8);
-          this._recordRunStat('rhythmHits', 1);
-        } else {
-          this.rhythmCooldown = 0.85;
-          this.rhythmActive = false;
-          this.rhythmFeedbackType = 'miss';
-          this.rhythmFeedbackTimer = 0.45;
-          Audio.playAimTick(false);
-          this._vibrate(10);
-          this.particles.spawnCallout(this.player.x, this.player.y - 34, 'DANEBEN! (TAKT VERPASST)', '#fca5a5', 0.92, 0.95);
-        }
-        this.onUIUpdate('hud');
       }
     }
 
@@ -601,7 +595,9 @@
       this.bestCombo = Math.max(this.bestCombo, this.combo);
       this.interactionsHit += 1;
       this._recordRunStat('bestCombo', this.bestCombo, true);
-      if (extraSpice > 0) this._awardSpice(extraSpice * (1 + Math.min(4, this.combo - 1) * 0.12));
+      if (extraSpice > 0 && !this.inBonusStage) {
+        this._awardSpice(extraSpice * (1 + Math.min(4, this.combo - 1) * 0.12));
+      }
     }
 
     _triggerCrash(reason, text, color = '#fca5a5') {
@@ -612,10 +608,10 @@
       this.crashTimer = 0.85;
       this.combo = 1;
       this.comboTimer = 0;
-      this.shake = reason === 'quicksand' ? 9 : 18;
-      this.hitStop = reason === 'quicksand' ? 0 : 0.06;
+      this.shake = reason === 'quicksand' || reason === 'ocean' ? 9 : 18;
+      this.hitStop = reason === 'quicksand' || reason === 'ocean' ? 0 : 0.06;
       this._vibrate([25, 20, 40]);
-      if (reason === 'quicksand') {
+      if (reason === 'quicksand' || reason === 'ocean') {
         Audio.playBounce(0.7);
         this.particles.burstSand(this.player.x, this.player.y + 10, 22, 0, 140);
       } else {
@@ -627,8 +623,8 @@
     }
 
     _awardSpice(amount) {
-      const planet = this.getCurrentPlanet();
-      const gained = Math.max(1, Math.round(amount * (planet.spiceMult || 1)));
+      if (this.inBonusStage) return;
+      const gained = Math.max(1, Math.round(amount));
       this.spiceThisRun += gained;
       this.save.spice += gained;
       this._recordRunStat('spiceRun', this.spiceThisRun, true);
@@ -706,11 +702,17 @@
 
       if (this.state === 'crashed') {
         this.crashTimer -= dt;
-        if (this.endReason === 'quicksand') {
+        if (this.endReason === 'quicksand' || this.endReason === 'ocean') {
           this.player.vx *= 0.82;
           this.player.vy = 28;
           this.player.y += this.player.vy * dt;
-          this.particles.spawnDustTrail(this.player.x, this.player.y, 0, -25, '#b45309');
+          this.particles.spawnDustTrail(
+            this.player.x,
+            this.player.y,
+            0,
+            -25,
+            this.endReason === 'ocean' ? '#38bdf8' : '#b45309'
+          );
         } else {
           this.player.vx *= 0.88;
           this.player.vy += 320 * dt;
@@ -756,24 +758,6 @@
       if (this.spiceTranceTimer > 0) this.spiceTranceTimer = Math.max(0, this.spiceTranceTimer - dt);
       if (this.spiceFieldTickTimer > 0) this.spiceFieldTickTimer = Math.max(0, this.spiceFieldTickTimer - dt);
       if (this.player.flapAnim > 0) this.player.flapAnim = Math.max(0, this.player.flapAnim - dt);
-      if (this.rhythmCooldown > 0) this.rhythmCooldown = Math.max(0, this.rhythmCooldown - dt);
-      if (this.rhythmFeedbackTimer > 0) {
-        this.rhythmFeedbackTimer = Math.max(0, this.rhythmFeedbackTimer - dt);
-        if (this.rhythmFeedbackTimer <= 0) this.rhythmFeedbackType = '';
-      }
-      if (this.state === 'flying' && this.flapsRemaining === 0 && this.rhythmCooldown <= 0) {
-        this.rhythmActive = true;
-        this.rhythmPhase += this.rhythmDir * dt * 1.65;
-        if (this.rhythmPhase >= 1) {
-          this.rhythmPhase = 1;
-          this.rhythmDir = -1;
-        } else if (this.rhythmPhase <= 0) {
-          this.rhythmPhase = 0;
-          this.rhythmDir = 1;
-        }
-      } else {
-        this.rhythmActive = false;
-      }
       if (this.comboTimer > 0) {
         this.comboTimer -= dt;
         if (this.comboTimer <= 0) this.combo = 1;
@@ -796,9 +780,7 @@
         this._checkEntityCollisions();
       }
 
-      // Track distance, altitude, atmosphere layers, record, speed, Solari milestones & missions
-      const curDist = Math.max(0, this.player.x / CONFIG.PIXELS_PER_METER);
-      if (curDist > this.distance) this.distance = curDist;
+      // Track distance (Arrakis vs finite Bonus Stage), altitude, atmosphere layers, record & Solari milestones
       this.altitudePx = Math.max(0, this.terrain.getY(this.player.x) - this.player.y);
       this.altitudeMeters = Math.round(this.altitudePx / CONFIG.PIXELS_PER_METER);
       if (this.altitudeMeters > this.maxAltitudeMeters) {
@@ -806,46 +788,65 @@
       }
       this._recordRunStat('maxAltitude', this.altitudeMeters, true);
 
-      const nextLayer =
-        this.altitudeMeters >= 125
-          ? 'orbit'
-          : this.altitudeMeters >= 55
-            ? 'stratosphere'
-            : 'troposphere';
-      if (nextLayer !== this.atmosphereLayer) {
-        const prevLayer = this.atmosphereLayer;
-        this.atmosphereLayer = nextLayer;
-        if (nextLayer === 'orbit' && prevLayer !== 'orbit') {
-          this.particles.spawnRing(this.player.x, this.player.y, 16, 128, '#22d3ee', 0.55, 5);
-          this.particles.spawnCallout(this.player.x, this.player.y - 54, '✦ ORBIT ERREICHT! HIGHLINER VORAUS!', '#67e8f9', 1.18, 1.8);
-          Audio.playNewRecord();
-        } else if (nextLayer === 'stratosphere' && prevLayer === 'troposphere') {
-          this.particles.spawnCallout(this.player.x, this.player.y - 48, '🌌 STRATOSPHÄRE ERREICHT!', '#a5b4fc', 1.08, 1.5);
+      if (this.inBonusStage) {
+        this.bonusStageDistMeters = clamp(
+          Math.round(this.player.x / CONFIG.PIXELS_PER_METER),
+          0,
+          this.bonusStageLength
+        );
+      } else {
+        const curDist = Math.max(0, this.player.x / CONFIG.PIXELS_PER_METER);
+        if (curDist > this.distance) this.distance = curDist;
+        this._recordRunStat('distance', Math.floor(this.distance), true);
+        while (this.distance >= this.nextSolariMilestone) {
+          this._awardSolari(10, `◉ +10 SOLARI (${this.nextSolariMilestone} m)`);
           Audio.playSolariCollect();
+          this.nextSolariMilestone += 250;
+        }
+        if (this.save.bestDistance > 20 && this.distance > this.save.bestDistance && !this.announcedRecord) {
+          this.announcedRecord = true;
+          this.isNewRecord = true;
+          Audio.playNewRecord();
+          this.particles.spawnCallout(this.player.x, this.player.y - 62, '★ NEUE BESTMARKE! ★', '#fef08a', 1.25, 1.8);
         }
       }
 
-      this._recordRunStat('distance', Math.floor(this.distance), true);
-      while (this.distance >= this.nextSolariMilestone) {
-        this._awardSolari(10, `◉ +10 SOLARI (${this.nextSolariMilestone} m)`);
-        Audio.playSolariCollect();
-        this.nextSolariMilestone += 250;
+      const nextLayer =
+        this.altitudeMeters >= 245
+          ? 'orbit'
+          : this.altitudeMeters >= 155
+            ? 'upper_stratosphere'
+            : this.altitudeMeters >= 75
+              ? 'stratosphere'
+              : 'troposphere';
+      if (nextLayer !== this.atmosphereLayer) {
+        const prevLayer = this.atmosphereLayer;
+        this.atmosphereLayer = nextLayer;
+        if (!this.inBonusStage) {
+          if (nextLayer === 'orbit' && prevLayer !== 'orbit') {
+            this.particles.spawnRing(this.player.x, this.player.y, 16, 138, '#22d3ee', 0.55, 5);
+            this.particles.spawnCallout(this.player.x, this.player.y - 54, '✦ ORBIT ERREICHT! HIGHLINER VORAUS!', '#67e8f9', 1.2, 1.8);
+            Audio.playNewRecord();
+          } else if (nextLayer === 'upper_stratosphere' && (prevLayer === 'troposphere' || prevLayer === 'stratosphere')) {
+            this.particles.spawnCallout(this.player.x, this.player.y - 50, '👁 OBERE STRATOSPHÄRE! FREGATTEN & BG-SCHIFFE', '#f0abfc', 1.08, 1.6);
+            Audio.playSolariCollect();
+          } else if (nextLayer === 'stratosphere' && prevLayer === 'troposphere') {
+            this.particles.spawnCallout(this.player.x, this.player.y - 48, '🌌 STRATOSPHÄRE ERREICHT!', '#a5b4fc', 1.08, 1.5);
+            Audio.playSolariCollect();
+          }
+        }
       }
+
       const spdKmh = Math.hypot(this.player.vx, this.player.vy) * CONFIG.SPEED_TO_KMH;
       if (spdKmh > this.maxSpeedKmh) this.maxSpeedKmh = spdKmh;
 
-      if (this.save.bestDistance > 20 && this.distance > this.save.bestDistance && !this.announcedRecord) {
-        this.announcedRecord = true;
-        this.isNewRecord = true;
-        Audio.playNewRecord();
-        this.particles.spawnCallout(this.player.x, this.player.y - 62, '★ NEUE BESTMARKE! ★', '#fef08a', 1.25, 1.8);
+      // Advance the Coriolis sandstorm (Arrakis only — Bonus Worlds have no pursuing storm!)
+      if (!this.inBonusStage) {
+        this._updateStorm(dt);
       }
 
-      // Advance the Coriolis sandstorm
-      this._updateStorm(dt);
-
-      // Prune old entities far behind storm
-      const pruneX = this.stormX - 900;
+      // Prune old entities far behind player/storm
+      const pruneX = this.inBonusStage ? this.player.x - 1600 : this.stormX - 900;
       this.terrain.pruneBehind(pruneX);
       this.entities.pruneBehind(pruneX);
 
@@ -859,7 +860,20 @@
           this.dustTimer = 0.03;
         } else if (this.player.onGround && Math.abs(this.player.vx) > 90) {
           const surf = this.terrain.getSurfaceType(this.player.x);
-          const col = surf === 'drum_sand' ? '#fbbf24' : surf === 'spice_field' ? '#c084fc' : surf === 'quicksand' ? '#92400e' : '#f3cb8f';
+          const col =
+            surf === 'drum_sand'
+              ? '#fbbf24'
+              : surf === 'spice_field'
+                ? '#c084fc'
+                : surf === 'quicksand'
+                  ? '#92400e'
+                  : surf === 'water'
+                    ? '#7dd3fc'
+                    : surf === 'oil_slick'
+                      ? '#38bdf8'
+                      : surf === 'lava_fissure'
+                        ? '#fb923c'
+                        : '#f3cb8f';
           this.particles.spawnDustTrail(this.player.x - 10, this.player.y + 10, -this.player.vx, -40, col);
           if (Math.abs(this.player.vx) > 260 && Math.random() < 0.45) {
             this.particles.spawn({
@@ -961,8 +975,8 @@
 
       for (let s = 0; s < steps; s++) {
         const altPx = Math.max(0, this.terrain.getY(p.x) - p.y);
-        const stratT = clamp((altPx - 640) / 560, 0, 1);
-        const orbitT = clamp((altPx - 1280) / 480, 0, 1);
+        const stratT = clamp((altPx - 850) / 1100, 0, 1);
+        const orbitT = clamp((altPx - 2100) / 1100, 0, 1);
         const gravScale =
           (planet.gravityMult || 1) *
           (1 - stratT * 0.16 - orbitT * 0.28) *
@@ -975,9 +989,9 @@
           const liftBonus = 1 + wingsLv * 0.16;
           const glideFactor = p.vy > 0 ? 0.24 : 0.07;
           const diveSuppress = diving ? 0.15 : 1.0;
-          ay -= Math.min(295 * liftBonus, p.vx * glideFactor * liftBonus) * diveSuppress;
+          ay -= Math.min(315 * liftBonus, p.vx * glideFactor * liftBonus) * diveSuppress;
           if (p.vy > 40 && !diving) {
-            ax += Math.min(125, p.vy * 0.12 * (1 + wingsLv * 0.1));
+            ax += Math.min(135, p.vy * 0.13 * (1 + wingsLv * 0.1));
           }
         }
 
@@ -993,9 +1007,9 @@
 
         p.vx += ax * sdt;
         p.vy += ay * sdt;
-        // Clamp extreme velocities safely (expanded for Stratosphere/Orbit climbs!)
-        p.vx = clamp(p.vx, -180, 1950);
-        p.vy = clamp(p.vy, -1450, 1180);
+        // Clamp extreme velocities safely (expanded for 245m+ Orbit climbs!)
+        p.vx = clamp(p.vx, -180, 2150);
+        p.vy = clamp(p.vy, -1650, 1220);
 
         p.x += p.vx * sdt;
         p.y += p.vy * sdt;
@@ -1006,8 +1020,14 @@
         const clearance = 11; // Belly-sliding directly on the armored hull!
         p.wasOnGround = p.onGround;
 
-        // Authentic surface Spice Field harvesting (belly-slide or skim low over it)
-        if (surf === 'spice_field' && gy - p.y <= 54 && this.spiceFieldTickTimer <= 0 && s === 0) {
+        // Salusa Secundus: low warm updraft above glowing lava fissures
+        if (surf === 'lava_fissure' && gy - p.y > 14 && gy - p.y < 145) {
+          p.vy = Math.max(-620, p.vy - 560 * sdt);
+          p.vx += 85 * sdt;
+        }
+
+        // Authentic surface Spice Field harvesting (Arrakis only!)
+        if (!this.inBonusStage && surf === 'spice_field' && gy - p.y <= 54 && this.spiceFieldTickTimer <= 0 && s === 0) {
           this.spiceFieldTickTimer = 0.14;
           this.discover('spice_field');
           const harvestAmt = Math.round(2 * (1 + Math.min(4, this.combo - 1) * 0.1));
@@ -1036,9 +1056,45 @@
             const speedIn = Math.hypot(p.vx, p.vy);
             const slammingUphill = slope < -0.10 && vn < -210;
             const steepBellyFlop = slope < 0.02 && Math.abs(vn) > Math.max(270, Math.abs(vt) * 0.85);
-            const badLanding = surf !== 'drum_sand' && (slammingUphill || steepBellyFlop);
+            const badLanding = surf !== 'drum_sand' && surf !== 'water' && surf !== 'oil_slick' && surf !== 'lava_fissure' && (slammingUphill || steepBellyFlop);
 
-            if (badLanding) {
+            if (surf === 'lava_fissure') {
+              if (this.shieldCharges > 0) {
+                this.shieldCharges -= 1;
+                p.vx = Math.max(p.vx + 160, 620);
+                p.vy = -520;
+                p.onGround = false;
+                this.shake = 10;
+                Audio.playShieldRicochet();
+                this.particles.burstSparks(p.x, gy - 4, '#38bdf8', 20);
+                this.particles.spawnCallout(p.x, p.y - 40, '🛡 SCHILD ÜBER DER LAVA!', '#67e8f9', 1.05);
+              } else if (speedIn > 520 && slope >= -0.05) {
+                p.vx = Math.max(p.vx, 580);
+                p.vy = -420;
+                p.onGround = false;
+                this.shake = 9;
+                Audio.playBounce(0.9);
+                this.particles.burstSparks(p.x, gy - 4, '#fb923c', 18);
+                this.particles.spawnCallout(p.x, p.y - 42, '🔥 HEISS! ÜBER LAVA GESPRUNGEN!', '#fdba74', 1.0);
+              } else {
+                this._triggerCrash('lava', '🔥 IN DIE LAVA GESTÜRZT!', '#fb923c');
+                return;
+              }
+            } else if (surf === 'water' && speedIn > 240) {
+              // Caladan Water-Skimming! Bounce gracefully off ocean waves!
+              const skipBoost = Math.max(vt * 0.96, speedIn * 0.86);
+              p.vx = Math.max(280, tx * skipBoost + 55);
+              p.vy = Math.min(-210, -Math.max(180, Math.abs(vn) * 0.56));
+              p.onGround = false;
+              this._bumpCombo(0);
+              Audio.playBounce(Math.min(0.95, Math.abs(vn) / 480));
+              this.particles.spawnRing(p.x, gy, 10, 74, '#7dd3fc', 0.34, 3);
+              this.particles.burstSparks(p.x, gy - 2, '#bae6fd', 12);
+              if (this.lastZoneType !== 'water') {
+                this.particles.spawnCallout(p.x, p.y - 36, pick(['🌊 WATER-SKIMMING!', '💧 WELLEN-HÜPFER!']), '#7dd3fc', 0.98);
+              }
+              this._addDynamoCharge(0.24, p.x, p.y);
+            } else if (badLanding) {
               // Sand plow! Gentler penalty so runs keep momentum
               const plowKeep = surf === 'quicksand' ? 0.28 : slammingUphill ? 0.62 : 0.74;
               const newVt = Math.max(0, vt * plowKeep);
@@ -1074,10 +1130,20 @@
               this.particles.spawnRing(p.x, gy, 10, 95, '#fbbf24', 0.36, 4);
               this.particles.spawnCallout(p.x, p.y - 36, pick(['🥁 TROMMELSAND-TURBO!', 'BUMM-BUMM! SCHUB!']), '#fde047', 1.04);
               this._addDynamoCharge(0.28, p.x, p.y);
-              if (Math.random() < 0.65 && p.x - this.entities.lastWormX >= 1500) {
+              if (!this.inBonusStage && Math.random() < 0.65 && p.x - this.entities.lastWormX >= 1500) {
                 const wormX = p.x + clamp(p.vx * 1.45, 820, 1420);
                 this.entities.spawnSandworm(wormX);
               }
+            } else if (surf === 'oil_slick') {
+              const newVt = Math.max(vt * 1.12, speedIn * 0.96) + 95;
+              p.vx = tx * newVt;
+              p.vy = ty * newVt;
+              p.onGround = true;
+              this._bumpCombo(0);
+              Audio.playRampLaunch();
+              this.particles.burstSparks(p.x, gy - 2, '#38bdf8', 12);
+              this.particles.spawnCallout(p.x, p.y - 36, '🛢 ÖL-TURBO! RUTSCHBAHN!', '#7dd3fc', 1.0);
+              this._addDynamoCharge(0.25, p.x, p.y);
             } else if (diving && slope >= 0.06 && surf !== 'quicksand') {
               // Skillful Dive-Landing onto a downhill slope! Massive momentum conversion + Dynamo boost!
               const newVt = vt * 0.98 + Math.abs(vn) * 0.52;
@@ -1094,7 +1160,7 @@
               this._addDynamoCharge(0.45, p.x, p.y);
             } else {
               // Good smooth downhill / grazing belly-slide!
-              const retain = surf === 'quicksand' ? 0.5 : 0.96;
+              const retain = surf === 'quicksand' ? 0.5 : surf === 'water' ? 0.72 : 0.96;
               const newVt = vt * retain + (slope > 0.05 ? Math.abs(vn) * 0.28 : 0);
               p.vx = tx * newVt;
               p.vy = ty * newVt;
@@ -1118,7 +1184,7 @@
               slideVt += slope * 360 * sdt;
             }
 
-            // Surface friction (much smoother & more rewarding sliding!)
+            // Surface friction (planet-specific!)
             if (surf === 'drum_sand') {
               this.discover('drum_sand');
               slideVt += 210 * sdt;
@@ -1131,7 +1197,7 @@
                 this._vibrate(14);
                 this.particles.spawnRing(p.x, gy, 10, 96, '#fbbf24', 0.36, 4);
                 this.particles.spawnCallout(p.x, p.y - 38, pick(['🥁 TROMMELSAND-TURBO!', 'WUMMS! DÜNE BEBT!']), '#fde047', 1.0);
-                if (Math.random() < 0.65 && p.x - this.entities.lastWormX >= 1500) {
+                if (!this.inBonusStage && Math.random() < 0.65 && p.x - this.entities.lastWormX >= 1500) {
                   const wormX = p.x + clamp(p.vx * 1.45, 820, 1420);
                   this.entities.spawnSandworm(wormX);
                 }
@@ -1141,6 +1207,30 @@
               if (this.lastZoneType !== 'spice_field') {
                 this._bumpCombo(2);
                 this.particles.spawnCallout(p.x, p.y - 38, pick(['SPICE-ERNTE!', 'OHH, ZIMT-DUFT!']), '#e9d5ff', 0.95);
+              }
+            } else if (surf === 'oil_slick') {
+              slideVt += 290 * sdt;
+              this._addDynamoCharge(0.30 * sdt, p.x, p.y);
+              if (this.lastZoneType !== 'oil_slick') {
+                this._bumpCombo(0);
+                this.particles.spawnCallout(p.x, p.y - 38, '🛢 ÖL-RAMPE! VOLLGAS!', '#7dd3fc', 0.98);
+              }
+            } else if (surf === 'lava_fissure') {
+              if (this.shieldCharges > 0) {
+                this.shieldCharges -= 1;
+                p.vy = -520;
+                p.vx = Math.max(p.vx + 150, 560);
+                p.onGround = false;
+                Audio.playShieldRicochet();
+                this.particles.spawnCallout(p.x, p.y - 40, '🛡 SCHILD ÜBER DER LAVA!', '#67e8f9', 1.05);
+              } else {
+                this._triggerCrash('lava', '🔥 IN DIE LAVA GESTÜRZT!', '#fb923c');
+                return;
+              }
+            } else if (surf === 'water') {
+              slideVt *= Math.pow(0.45, sdt * (1 - skidsLv * 0.08));
+              if (slideVt > 260) {
+                this._addDynamoCharge(0.18 * sdt, p.x, p.y);
               }
             } else if (surf === 'quicksand') {
               this.discover('quicksand');
@@ -1153,35 +1243,39 @@
               slideVt *= Math.pow(0.84, sdt * (1 - skidsLv * 0.08));
             }
 
-            // Kinetic Dune-Dynamo charges steadily while belly-sliding fast!
-            if (slideVt > 260 && surf !== 'quicksand') {
+            // Kinetic Dune-Dynamo charges steadily while belly-sliding fast on solid ground!
+            if (slideVt > 260 && surf !== 'quicksand' && surf !== 'water' && surf !== 'lava_fissure') {
               this._addDynamoCharge((diving && slope > 0.04 ? 0.30 : 0.16) * sdt, p.x, p.y);
             }
 
             p.vx = tx * slideVt;
             p.vy = ty * slideVt;
 
-            // Ramp launch off dune crest
+            // Ramp launch off dune/wave crest
             const curv = this.terrain.getCurvature(p.x);
             const crestLaunch =
               (p.lastSlope < -0.10 && slope > p.lastSlope + 0.07 && slideVt > 330) ||
               (curv > 0.0020 && slope < -0.11 && slideVt > 380);
 
             if (crestLaunch) {
-              const rampMult = (surf === 'drum_sand' ? 1.28 : 1.08) + skidsLv * 0.05;
+              const rampMult = (surf === 'drum_sand' || surf === 'oil_slick' ? 1.28 : 1.08) + skidsLv * 0.05;
               p.vy = Math.min(p.vy - 180 * rampMult, -270 * rampMult);
-              p.vx = p.vx * (surf === 'drum_sand' ? 1.12 : 1.03);
+              p.vx = p.vx * (surf === 'drum_sand' || surf === 'oil_slick' ? 1.12 : 1.03);
               p.onGround = false;
               p.y = gy - clearance - 4;
               Audio.playRampLaunch();
-              this._bumpCombo(2);
+              this._bumpCombo(surf === 'oil_slick' ? 0 : 2);
               this.particles.burstSand(p.x, gy, 16, -1, 240);
               this.particles.spawnCallout(
                 p.x,
                 p.y - 44,
-                surf === 'drum_sand' ? pick(['🥁 TROMMELSAND-RAMPE!!', 'ABHEBEN!']) : pick(['DÜNEN-RAMPE!', 'SCHWUNG-SPRUNG!']),
-                surf === 'drum_sand' ? '#fde047' : '#ffd37a',
-                surf === 'drum_sand' ? 1.12 : 0.98
+                surf === 'drum_sand'
+                  ? pick(['🥁 TROMMELSAND-RAMPE!!', 'ABHEBEN!'])
+                  : surf === 'oil_slick'
+                    ? '🛢 ÖL-KATAPULT!!'
+                    : pick(['DÜNEN-RAMPE!', 'SCHWUNG-SPRUNG!']),
+                surf === 'drum_sand' ? '#fde047' : surf === 'oil_slick' ? '#7dd3fc' : '#ffd37a',
+                surf === 'drum_sand' || surf === 'oil_slick' ? 1.12 : 0.98
               );
             }
           }
@@ -1215,9 +1309,10 @@
         });
       }
 
-      // Check quicksand sink or stalling out on sand!
+      // Check quicksand sink, ocean sink, or stalling out!
       const totalSpd = Math.hypot(p.vx, p.vy);
-      if (p.onGround && this.terrain.getSurfaceType(p.x) === 'quicksand' && totalSpd < 48) {
+      const curSurf = this.terrain.getSurfaceType(p.x);
+      if (p.onGround && curSurf === 'quicksand' && totalSpd < 48) {
         this.quicksandTimer += dt;
         if (this.quicksandTimer > 0.90) {
           this._triggerCrash('quicksand', '🌀 IM TREIBSAND VERSUNKEN!', '#f59e0b');
@@ -1227,9 +1322,23 @@
         this.quicksandTimer = Math.max(0, this.quicksandTimer - dt * 2);
       }
 
+      if (p.onGround && curSurf === 'water' && totalSpd < 165) {
+        this.waterSinkTimer += dt;
+        if (this.waterSinkTimer > 0.95) {
+          this._triggerCrash('ocean', '🌊 IM OZEAN VERSUNKEN!', '#38bdf8');
+          return;
+        }
+      } else {
+        this.waterSinkTimer = Math.max(0, this.waterSinkTimer - dt * 2);
+      }
+
       if (p.onGround && totalSpd < 36) {
         p.stallTimer += dt;
         if (p.stallTimer > 1.55) {
+          if (this.inBonusStage) {
+            this._triggerCrash(curSurf === 'water' ? 'ocean' : 'stalled', pick(['LIEGEN GEBLIEBEN!', 'SPRIT ALLE!']), '#fca5a5');
+            return;
+          }
           this.state = 'engulfed';
           this.endReason = 'stalled';
           this.engulfTimer = 0.85;
@@ -1359,14 +1468,18 @@
             e.dead = true;
             this.discover('wind_cell');
             this._bumpCombo(2);
-            p.vx = Math.max(p.vx + 75, 450);
+            if (!this.inBonusStage) this._awardSpice(3);
+            p.vx = Math.max(p.vx + 135, 520);
+            p.vy = Math.min(p.vy, -160);
+            Audio.playSpiceCollect(this.combo);
             this.particles.burstSparks(e.x, e.y, '#34d399', 14);
-            const prevFlaps = this.flapsRemaining;
-            this._addDynamoCharge(0.55, e.x, e.y);
-            if (this.flapsRemaining === prevFlaps) {
-              Audio.playSpiceCollect(this.combo);
-              this.particles.spawnCallout(e.x, e.y - 32, `WINDZELLE! DYNAMO ${Math.round(this.flapDynamo * 100)}%`, '#6ee7b7', 0.94);
-            }
+            this.particles.spawnCallout(
+              e.x,
+              e.y - 32,
+              this.inBonusStage ? '💨 WINDZELLE! +TEMPO' : '💨 WINDZELLE! +TEMPO +3 ✦',
+              '#6ee7b7',
+              0.96
+            );
           }
         } else if (e.type === 'jetstream') {
           if (Math.abs(p.x - e.x) < e.width * 0.52 && Math.abs(p.y - e.y) < e.height * 0.62) {
@@ -1383,7 +1496,6 @@
             this._vibrate(18);
             this.particles.burstSparks(p.x, p.y, '#38bdf8', 18);
             this.particles.spawnCallout(p.x, p.y - 42, pick(['💨 JETSTREAM-TURBO!', '💨 CORIOLIS-SCHUB!']), '#7dd3fc', 1.15);
-            this._addDynamoCharge(0.35, p.x, p.y);
           }
         } else if (e.type === 'harvester') {
           if (Math.abs(p.x - e.x) < e.width * 0.5 + 14 && p.y > e.y - e.height - 16 && p.y < e.y + 12) {
@@ -1641,17 +1753,102 @@
             this._awardSpice(6);
             this._awardSolari(12);
             this._recordRunStat('orbitalHits', 1);
-            p.vx = Math.max(p.vx + 240, 880);
-            p.vy = Math.min(p.vy - 340, -680);
+            p.vx = Math.max(p.vx + 260, 920);
+            p.vy = Math.min(p.vy - 360, -760);
             p.onGround = false;
-            this.launchFlameTimer = 0.7;
+            this.launchFlameTimer = 0.72;
             this.shake = 10;
             Audio.playSatelliteBoost();
             this._vibrate([16, 14, 22]);
             this.particles.spawnRing(e.x, e.y, 12, 120, '#38bdf8', 0.45, 5);
             this.particles.burstSparks(e.x, e.y, '#7dd3fc', 22);
-            this.particles.spawnCallout(e.x, e.y - 46, '🛰 WETTERSATELLIT! AUF IN DEN ORBIT!', '#7dd3fc', 1.16, 1.5);
-            this._addDynamoCharge(1.0, e.x, e.y);
+            this.particles.spawnCallout(e.x, e.y - 46, '🛰 WETTERSATELLIT! +50% DYNAMO!', '#7dd3fc', 1.16, 1.5);
+            this._addDynamoCharge(0.5, e.x, e.y);
+          }
+        } else if (e.type === 'storm_cloud') {
+          if (Math.abs(p.x - e.x) < e.width * 0.48 && Math.abs(p.y - e.y) < e.height * 0.56) {
+            e.cooldown = 1.4;
+            this.discover('storm_cloud');
+            if (this.inBonusStage) this.bonusStagePerfect = false;
+            if (this.shieldCharges > 0) {
+              this.shieldCharges -= 1;
+              p.vx = Math.max(p.vx + 120, 720);
+              p.vy = Math.min(p.vy - 240, -560);
+              this.shake = 9;
+              Audio.playShieldRicochet();
+              this.particles.burstSparks(e.x, e.y, '#38bdf8', 22);
+              this.particles.spawnCallout(e.x, e.y - 48, '🛡 SCHILD FÄNGT BLITZ AB!', '#67e8f9', 1.08);
+            } else {
+              p.vx *= 0.62;
+              p.vy = Math.max(p.vy + 220, 260);
+              this.combo = 1;
+              this.comboTimer = 0;
+              this.shake = 13;
+              Audio.playRockHit();
+              this.particles.burstSparks(e.x, e.y, '#f59e0b', 22);
+              this.particles.spawnCallout(e.x, e.y - 48, '⛈ BLITZSCHOCK! TEMPO WEG!', '#fde047', 1.12);
+            }
+          }
+        } else if (e.type === 'harkonnen_frigate') {
+          if (Math.abs(p.x - e.x) < e.width * 0.50 && Math.abs(p.y - e.y) < e.height * 0.58) {
+            const topBounce = p.vy >= -60 && p.y <= e.y - e.height * 0.18;
+            this.discover('harkonnen_frigate');
+            if (topBounce) {
+              e.cooldown = 1.3;
+              this._bumpCombo(5);
+              this._awardSolari(18);
+              this._recordRunStat('orbitalHits', 1);
+              p.vy = Math.min(p.vy - 380, -820);
+              p.vx = Math.max(p.vx + 220, 960);
+              p.onGround = false;
+              this.launchFlameTimer = 0.75;
+              this.shake = 13;
+              Audio.playRampLaunch();
+              Audio.playExplosion();
+              this._vibrate([18, 16, 26]);
+              this.particles.spawnRing(e.x, e.y - e.height * 0.4, 14, 136, '#ef4444', 0.45, 5);
+              this.particles.burstSparks(e.x, e.y - e.height * 0.4, '#fde047', 24);
+              this.particles.spawnCallout(e.x, e.y - e.height * 0.7, '🛸 FREGATTEN-KATAPULT! +18 ◉', '#fef08a', 1.2, 1.5);
+            } else if (this.shieldCharges > 0) {
+              this.shieldCharges -= 1;
+              e.cooldown = 1.2;
+              if (this.inBonusStage) this.bonusStagePerfect = false;
+              p.vy = -560;
+              p.vx = Math.max(p.vx + 160, 740);
+              p.onGround = false;
+              this.shake = 11;
+              Audio.playShieldRicochet();
+              this.particles.burstSparks(e.x, e.y, '#38bdf8', 24);
+              this.particles.spawnCallout(e.x, e.y - 52, '🛡 SCHILD PRALLT AN FREGATTE AB!', '#67e8f9', 1.08);
+            } else {
+              this._triggerCrash('frigate', '💥 VON HARKONNEN-FREGATTE ZERSTÖRT!', '#fca5a5');
+              return;
+            }
+          }
+        } else if (e.type === 'defense_sat') {
+          const d = Math.hypot(p.x - e.x, p.y - e.y);
+          if (d < e.radius + 30) {
+            e.cooldown = 1.4;
+            this.discover('defense_sat');
+            if (this.inBonusStage) this.bonusStagePerfect = false;
+            if (this.shieldCharges > 0) {
+              this.shieldCharges -= 1;
+              p.vx = Math.max(p.vx + 180, 920);
+              p.vy = -660;
+              this.shake = 10;
+              Audio.playShieldRicochet();
+              this.particles.burstSparks(e.x, e.y, '#38bdf8', 22);
+              this.particles.spawnCallout(e.x, e.y - 46, '🛡 EMP ABGEWEHRT! KURS ORBIT!', '#67e8f9', 1.12);
+            } else {
+              p.vx *= 0.52;
+              p.vy = Math.max(p.vy + 340, 420);
+              this.combo = 1;
+              this.comboTimer = 0;
+              this.shake = 14;
+              Audio.playRockHit();
+              this.particles.burstSparks(e.x, e.y, '#f87171', 26);
+              this.particles.spawnCallout(e.x, e.y - 48, '🔴 EMP-STOSS! ABGESTÜRZT!', '#fca5a5', 1.18);
+            }
           }
         } else if (e.type === 'bg_ship') {
           if (Math.abs(p.x - e.x) < e.width * 0.72 && Math.abs(p.y - e.y) < e.height * 0.72) {
@@ -1662,8 +1859,8 @@
             this._awardSolari(20);
             this._recordRunStat('orbitalHits', 1);
             this.spiceTranceTimer = Math.max(this.spiceTranceTimer, 3.5);
-            p.vx = Math.max(p.vx + 320, 1080);
-            p.vy = -820;
+            p.vx = Math.max(p.vx + 340, 1140);
+            p.vy = -960;
             p.onGround = false;
             this.launchFlameTimer = 0.85;
             this.shake = 12;
@@ -1672,9 +1869,66 @@
             this.particles.spawnRing(e.x, e.y, 18, 160, '#c084fc', 0.55, 6);
             this.particles.burstSparks(e.x, e.y, '#e879f9', 26);
             this.particles.spawnCallout(e.x, e.y - 68, '👁 BENE-GESSERIT-SCHUB! KURS ORBIT!', '#f0abfc', 1.22, 1.7);
-            this._addDynamoCharge(1.0, e.x, e.y);
           }
-        } else if (e.type === 'heighliner' && !e.warped) {
+        } else if (e.type === 'planet_resource') {
+          const d = Math.hypot(p.x - e.x, p.y - e.y);
+          if (d < e.radius + 32) {
+            e.dead = true;
+            const planet = window.TG.getPlanetById(e.planetId || this.currentPlanetId);
+            const resKey = planet.resourceKey;
+            if (resKey) {
+              this.save.resources[resKey] = (this.save.resources[resKey] || 0) + 1;
+              this.bonusResourcesThisRun[resKey] = (this.bonusResourcesThisRun[resKey] || 0) + 1;
+              window.TG.persistSave(this.save);
+            }
+            this._bumpCombo(0);
+            this._awardSolari(6);
+            Audio.playSolariCollect();
+            this._vibrate(12);
+            this.particles.burstSparks(e.x, e.y, planet.accent || '#fde047', 16);
+            this.particles.spawnCallout(e.x, e.y - 34, `${planet.resourceIcon || '✦'} +1 ${planet.resourceName || 'RESSOURCE'}`, planet.accent || '#fde047', 0.98);
+          }
+        } else if (e.type === 'waterspout' || e.type === 'steam_vent' || e.type === 'lava_thermal') {
+          if (Math.abs(p.x - e.x) < e.width * 0.56 && p.y > e.y - e.height && p.y < e.y + 10) {
+            if (!e.discoveredOnce) {
+              e.discoveredOnce = true;
+              this._bumpCombo(0);
+              const label =
+                e.type === 'waterspout'
+                  ? '🌊 WASSERHOSE! AUFWIND!'
+                  : e.type === 'steam_vent'
+                    ? '💨 DAMPFSCHLOT! SCHUB!'
+                    : '🌋 LAVA-THERMIK! HOCH!';
+              const col = e.type === 'waterspout' ? '#7dd3fc' : e.type === 'steam_vent' ? '#cbd5e1' : '#fb923c';
+              this.particles.spawnCallout(p.x, p.y - 38, label, col, 1.0);
+              Audio.playCarryall();
+            }
+            p.vy = Math.max(-680, p.vy - 1220 * 0.016);
+            p.vx += 260 * 0.016;
+          }
+        } else if (e.type === 'reef') {
+          if (Math.abs(p.x - e.x) < e.width * 0.5 + 12 && p.y > e.y - e.height - 6 && p.y < e.y + 10) {
+            e.dead = true;
+            if (this.shieldCharges > 0) {
+              this.shieldCharges -= 1;
+              this.bonusStagePerfect = false;
+              p.vx = Math.max(p.vx + 120, 540);
+              p.vy = -440;
+              this.shake = 9;
+              Audio.playShieldRicochet();
+              this.particles.burstSparks(e.x, e.y - 24, '#38bdf8', 22);
+              this.particles.spawnCallout(e.x, e.y - 54, '🛡 SCHILD ÜBER DEM RIFF!', '#67e8f9', 1.08);
+            } else {
+              this._triggerCrash('reef', '💥 AM RIFF ZERSCHELLT!', '#fca5a5');
+              return;
+            }
+          }
+        } else if (e.type === 'return_portal' && !e.triggered) {
+          if (p.x >= e.x - 45) {
+            this._startReturnToArrakis(e);
+            return;
+          }
+        } else if (e.type === 'heighliner' && !e.warped && !this.inBonusStage) {
           if (Math.abs(p.x - e.x) < e.width * 0.42 && Math.abs(p.y - e.y) < e.height * 0.65) {
             this._startPlanetWarp(e);
             return;
@@ -1684,9 +1938,8 @@
     }
 
     _startPlanetWarp(heighliner) {
-      const cycle = ['arrakis', 'caladan', 'giedi_prime', 'salusa_secundus'];
-      const curIdx = cycle.indexOf(this.currentPlanetId);
-      const nextId = cycle[(curIdx + 1) % cycle.length];
+      const bonusOrder = ['caladan', 'giedi_prime', 'salusa_secundus'];
+      const nextId = bonusOrder[this.warpsThisRun % bonusOrder.length];
       const nextPlanet = window.TG.getPlanetById(nextId);
 
       heighliner.warped = true;
@@ -1696,6 +1949,13 @@
         this.save.unlockedPlanets.push(nextPlanet.id);
       }
 
+      // Snapshot Arrakis position so completing the Bonus Stage resumes right where we left off!
+      this.arrakisResume = {
+        x: Math.max(CONFIG.LAUNCH_X + 260, this.player.x),
+        distance: this.distance,
+        stormX: this.stormX
+      };
+
       this.warpsThisRun += 1;
       this.save.totalWarps = (this.save.totalWarps || 0) + 1;
       this._awardSpice(25);
@@ -1704,9 +1964,40 @@
       window.TG.persistSave(this.save);
 
       this.state = 'warp';
+      this.warpMode = 'to_bonus';
       this.warpTimer = 1.65;
       this.warpDuration = 1.65;
       this.warpTargetPlanet = nextPlanet;
+      this.bonusStageRewardSummary = '';
+      this.isDiving = false;
+      this.shake = 16;
+      Audio.playSpacefoldWarp();
+      this._vibrate([25, 20, 35, 20, 50]);
+      this.onUIUpdate('warp');
+    }
+
+    _startReturnToArrakis(portal) {
+      portal.triggered = true;
+      const bonusPlanet = this.getCurrentPlanet();
+      const resKey = bonusPlanet.resourceKey;
+      const bonusRes = this.bonusStagePerfect ? 3 : 2;
+      const bonusSolari = this.bonusStagePerfect ? 65 : 40;
+
+      if (resKey) {
+        this.save.resources[resKey] = (this.save.resources[resKey] || 0) + bonusRes;
+        this.bonusResourcesThisRun[resKey] = (this.bonusResourcesThisRun[resKey] || 0) + bonusRes;
+        this.save.stagesCleared[resKey] = (this.save.stagesCleared[resKey] || 0) + 1;
+      }
+      this._awardSolari(bonusSolari);
+      this._recordRunStat('stagesCleared', 1);
+      this.bonusStageRewardSummary = `+${bonusRes} ${bonusPlanet.resourceIcon || ''}  •  +${bonusSolari} ◉${this.bonusStagePerfect ? '  •  PERFEKT!' : ''}`;
+      window.TG.persistSave(this.save);
+
+      this.state = 'warp';
+      this.warpMode = 'to_arrakis';
+      this.warpTimer = 1.55;
+      this.warpDuration = 1.55;
+      this.warpTargetPlanet = window.TG.getPlanetById('arrakis');
       this.isDiving = false;
       this.shake = 16;
       Audio.playSpacefoldWarp();
@@ -1715,39 +2006,92 @@
     }
 
     _completePlanetWarp() {
-      const target = this.warpTargetPlanet || window.TG.PLANETS[0];
-      this.currentPlanetId = target.id;
-      this.terrain.setPlanet(this.currentPlanetId);
-
       const p = this.player;
-      p.y = this.terrain.getY(p.x) - 520;
-      p.vx = 1120;
-      p.vy = -120;
-      p.angle = -0.1;
+
+      if (this.warpMode === 'to_arrakis') {
+        const resume = this.arrakisResume || { x: CONFIG.LAUNCH_X + 600, distance: this.distance, stormX: -400 };
+        this.currentPlanetId = 'arrakis';
+        this.inBonusStage = false;
+        this.bonusStageLength = 0;
+        this.bonusStageDistMeters = 0;
+        this.terrain.setPlanet('arrakis');
+        this.terrain.resetFromX(resume.x, false);
+        this.entities.resetFromX(resume.x, 'arrakis');
+
+        p.x = resume.x;
+        p.y = this.terrain.getY(resume.x) - 520;
+        p.vx = 1120;
+        p.vy = -120;
+        p.angle = -0.1;
+        p.onGround = false;
+        p.wasOnGround = false;
+        p.stallTimer = 0;
+        this.quicksandTimer = 0;
+        this.waterSinkTimer = 0;
+        this.distance = Math.max(this.distance, resume.distance || 0);
+        this.stormX = p.x - 1800;
+
+        // Big reward for clearing a finite Bonus Stage: full flaps + 2 Dynamo refills back + shield!
+        this.flapsRemaining = this.maxFlaps;
+        this.dynamoRefillsThisRun = Math.max(0, this.dynamoRefillsThisRun - 2);
+        this.flapDynamo = 0;
+        this.shieldCharges = Math.min(4, this.shieldCharges + 1);
+        this.launchFlameTimer = 1.0;
+        this.spiceTranceTimer = 2.6;
+
+        // Clear immediate hazards ahead of re-entry zone
+        const ents = this.entities.entities;
+        for (let i = 0; i < ents.length; i++) {
+          const e = ents[i];
+          if ((e.type === 'rock' || e.type === 'harvester' || e.type === 'drone') && e.x > p.x - 160 && e.x < p.x + 950) {
+            e.dead = true;
+          }
+        }
+
+        this.state = 'flying';
+        this.warpTargetPlanet = null;
+        this.particles.spawnRing(p.x, p.y, 18, 220, '#e8a849', 0.65, 6);
+        this.particles.burstSparks(p.x, p.y, '#fde047', 30);
+        this.particles.spawnCallout(p.x, p.y - 58, '🏜 ZURÜCK AUF ARRAKIS! +FLÜGEL +SCHILD!', '#fef08a', 1.26, 2.2);
+        this.onUIUpdate('planet');
+        return;
+      }
+
+      // Entering a finite Bonus Stage!
+      const target = this.warpTargetPlanet || window.TG.getPlanetById('caladan');
+      const stageLen = target.stageLength || 750;
+      const stageEndX = stageLen * CONFIG.PIXELS_PER_METER;
+      this.currentPlanetId = target.id;
+      this.inBonusStage = true;
+      this.bonusStageLength = stageLen;
+      this.bonusStageDistMeters = 0;
+      this.bonusStagePerfect = true;
+
+      this.terrain.setPlanet(target.id);
+      this.terrain.reset(Math.random() * 10000);
+      this.entities.reset(target.id, stageEndX);
+
+      p.x = 140;
+      p.y = this.terrain.getY(140) - 420;
+      p.vx = 980;
+      p.vy = -80;
+      p.angle = -0.08;
       p.onGround = false;
       p.wasOnGround = false;
       p.stallTimer = 0;
       this.quicksandTimer = 0;
-      this.launchFlameTimer = 1.0;
-      this.spiceTranceTimer = 2.6;
+      this.waterSinkTimer = 0;
+      this.launchFlameTimer = 0.9;
+      this.spiceTranceTimer = 1.6;
       this.flapsRemaining = this.maxFlaps;
       this.shieldCharges = Math.min(4, this.shieldCharges + 1);
-      this.stormX = p.x - 1700;
-
-      // Clear immediate hazards ahead of the drop-in zone
-      const ents = this.entities.entities;
-      for (let i = 0; i < ents.length; i++) {
-        const e = ents[i];
-        if ((e.type === 'rock' || e.type === 'harvester' || e.type === 'drone') && e.x > p.x - 120 && e.x < p.x + 900) {
-          e.dead = true;
-        }
-      }
+      this.stormX = -9999;
 
       this.state = 'flying';
       this.warpTargetPlanet = null;
       this.particles.spawnRing(p.x, p.y, 18, 220, target.accent || '#22d3ee', 0.65, 6);
       this.particles.burstSparks(p.x, p.y, target.accent || '#67e8f9', 30);
-      this.particles.spawnCallout(p.x, p.y - 58, `🌌 WILLKOMMEN AUF ${target.name.toUpperCase()}!`, '#fef08a', 1.28, 2.1);
+      this.particles.spawnCallout(p.x, p.y - 58, `${target.icon} BONUS-LEVEL: ${target.name.toUpperCase()} (${stageLen} m)!`, '#fef08a', 1.24, 2.2);
       this.onUIUpdate('planet');
     }
 
@@ -1830,7 +2174,7 @@
           ? 0.62
           : isPreFlight
             ? 0.88
-            : clamp(1.0 - altitude * 0.00038 - Math.max(0, Math.hypot(p.vx, p.vy) - 520) * 0.00014, 0.48, 0.98);
+            : clamp(1.0 - altitude * 0.00024 - Math.max(0, Math.hypot(p.vx, p.vy) - 520) * 0.00012, 0.44, 0.98);
 
       const viewportScale = isPortrait
         ? clamp(vw / 820, 0.44, 0.88)
