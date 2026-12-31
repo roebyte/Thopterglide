@@ -1,5 +1,5 @@
 (function () {
-  const { CONFIG, UPGRADES, CODEX, SKIN_RARITIES, SKINS, PACKS, MISSION_TEMPLATES, getUpgradeCost, Game, Renderer, Audio } = window.TG;
+  const { CONFIG, UPGRADES, CODEX, SKIN_RARITIES, SKINS, PACKS, MISSION_TEMPLATES, PLANETS, getUpgradeCost, Game, Renderer, Audio } = window.TG;
 
   const canvas = document.getElementById('game-canvas');
   const renderer = new Renderer(canvas);
@@ -30,6 +30,7 @@
   const elBuffWorm = document.getElementById('buff-worm');
   const elBuffCarryall = document.getElementById('buff-carryall');
   const elBuffSpecial = document.getElementById('buff-special');
+  const elBuffAltitude = document.getElementById('buff-altitude');
   const elBuffDive = document.getElementById('buff-dive');
 
   // Touch controls
@@ -42,6 +43,7 @@
 
   // Overlay & buttons
   const elTitleOverlay = document.getElementById('title-overlay');
+  const elPlanetSelector = document.getElementById('planet-selector');
   const elAimOverlay = document.getElementById('aim-overlay');
   const elGuideDive = document.getElementById('guide-dive');
   const elGuideFlap = document.getElementById('guide-flap');
@@ -70,6 +72,7 @@
   // Modals
   const elSummaryModal = document.getElementById('summary-modal');
   const elSummaryEyebrow = document.getElementById('summary-eyebrow');
+  const elSummaryAltitudeNote = document.getElementById('summary-altitude-note');
   const elSummaryRecord = document.getElementById('summary-record-badge');
   const elSumDist = document.getElementById('sum-dist');
   const elSumBest = document.getElementById('sum-best');
@@ -480,6 +483,35 @@
     updateUI('modal');
   }
 
+  function renderPlanetSelector(game) {
+    if (!elPlanetSelector) return;
+    elPlanetSelector.innerHTML = '';
+    const unlocked = new Set(game.save.unlockedPlanets || ['arrakis']);
+    const selected = game.save.selectedPlanet || 'arrakis';
+    PLANETS.forEach((planet) => {
+      const isUnlocked = unlocked.has(planet.id);
+      const isActive = planet.id === selected;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'planet-chip' + (isActive ? ' active' : '') + (isUnlocked ? '' : ' locked');
+      btn.style.setProperty('--planet-accent', planet.accent);
+      btn.disabled = !isUnlocked;
+      btn.title = isUnlocked ? planet.subtitle : `Durch Gilden-Highliner im Orbit freischalten`;
+      btn.innerHTML = isUnlocked
+        ? `<span>${planet.icon}</span><span>${planet.shortName}</span>`
+        : `<span>🔒</span><span>${planet.shortName}</span>`;
+      if (isUnlocked) {
+        btn.addEventListener('click', () => {
+          Audio.unlock();
+          if (game.selectPlanet(planet.id)) {
+            renderPlanetSelector(game);
+          }
+        });
+      }
+      elPlanetSelector.appendChild(btn);
+    });
+  }
+
   let isTouch =
     (typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches) ||
     'ontouchstart' in window ||
@@ -635,12 +667,13 @@
 
     // Biome & Storm bar
     const biome = game.terrain.getBiome(game.distance);
-    elBiome.textContent = biome.name;
+    const activePlanet = game.getCurrentPlanet ? game.getCurrentPlanet() : PLANETS[0];
+    elBiome.textContent = `${activePlanet.icon} ${biome.name}`;
     const stormGapMeters = Math.max(0, Math.round((game.player.x - game.stormX) / CONFIG.PIXELS_PER_METER));
     const isReady = game.state === 'ready';
     const isAiming = game.state === 'aim_angle' || game.state === 'aim_power';
     const isPreFlight = isReady || isAiming;
-    elStormGap.textContent = isPreFlight ? 'Bereit' : `Sturm: ${stormGapMeters} m`;
+    elStormGap.textContent = isPreFlight ? 'Bereit' : game.state === 'warp' ? 'WARP...' : `Sturm: ${stormGapMeters} m`;
 
     const barMax = Math.max(1200, bestShown * 1.15, game.distance * 1.12);
     const stormPct = Math.max(0, Math.min(100, ((game.stormX / CONFIG.PIXELS_PER_METER) / barMax) * 100));
@@ -656,7 +689,7 @@
     }
 
     // Storm vignette & warning
-    if (!isPreFlight && game.state !== 'summary' && stormGapMeters < 48) {
+    if (!isPreFlight && game.state !== 'summary' && game.state !== 'warp' && game.altitudePx <= 600 && stormGapMeters < 48) {
       const intensity = Math.max(0, Math.min(1, 1 - stormGapMeters / 48));
       elStormVignette.style.opacity = String(intensity * 0.9);
       elStormWarning.classList.remove('hidden');
@@ -666,10 +699,21 @@
     }
 
     // Active buffs
-    elBuffTrance.classList.toggle('hidden', game.spiceTranceTimer <= 0);
+    elBuffTrance.classList.toggle('hidden', game.spiceTranceTimer <= 0 || game.state === 'warp');
     elBuffWorm.classList.toggle('hidden', game.state !== 'worm_ride');
     elBuffCarryall.classList.toggle('hidden', game.state !== 'carryall_swing');
-    elBuffSpecial.classList.toggle('hidden', !game.inSpecialZone || isPreFlight || game.state === 'summary');
+    elBuffSpecial.classList.toggle('hidden', !game.inSpecialZone || isPreFlight || game.state === 'summary' || game.state === 'warp');
+    if (elBuffAltitude) {
+      const showAlt = game.state === 'flying' && (game.altitudeMeters || 0) >= 55;
+      elBuffAltitude.classList.toggle('hidden', !showAlt);
+      if (showAlt) {
+        const isOrbit = game.altitudeMeters >= 125;
+        elBuffAltitude.classList.toggle('is-orbit', isOrbit);
+        elBuffAltitude.textContent = isOrbit
+          ? `✦ ORBIT • ${game.altitudeMeters} m`
+          : `🌌 STRATOSPHÄRE • ${game.altitudeMeters} m`;
+      }
+    }
     elBuffDive.classList.toggle('hidden', !(game.isDiving && game.state === 'flying'));
 
     // Rhythm Timing Ring state (active when flying with 0 flaps)
@@ -753,6 +797,13 @@
       };
       elSummaryEyebrow.textContent = endLabels[game.endReason] || 'VOM STURM VERSCHLUCKT';
       elSummaryRecord.classList.toggle('hidden', !game.isNewRecord);
+      if (elSummaryAltitudeNote) {
+        const altNote = `Max. Höhe: ${game.maxAltitudeMeters || 0} m`;
+        elSummaryAltitudeNote.textContent =
+          game.warpsThisRun > 0
+            ? `${altNote} • ${game.warpsThisRun}× Highliner-Warp`
+            : altNote;
+      }
       elSumDist.textContent = `${Math.round(game.distance)} m`;
       elSumBest.textContent = `${Math.round(game.save.bestDistance)} m`;
       elSumSpeed.textContent = `${Math.round(game.maxSpeedKmh)} km/h`;
@@ -770,6 +821,9 @@
       renderPacks(game);
       renderSkins(game);
       renderMissions(game);
+      renderPlanetSelector(game);
+    } else if (reason === 'planet' || reason === 'warp') {
+      renderPlanetSelector(game);
     }
   }
 
@@ -1093,7 +1147,7 @@
     }
   });
   elBtnResetSave.addEventListener('click', () => {
-    if (window.confirm('Wirklich deinen gesamten Spielstand (Spice, Solari, Skins, Upgrades, Bestmarke & Kodex) zurücksetzen?')) {
+    if (window.confirm('Wirklich deinen gesamten Spielstand (Spice, Solari, Skins, Planeten, Upgrades, Bestmarke & Kodex) zurücksetzen?')) {
       game.resetSave();
       renderUpgradeCards(elWorkshopUpgrades, game);
       renderUpgradeCards(elSumUpgrades, game);
@@ -1101,6 +1155,7 @@
       renderPacks(game);
       renderSkins(game);
       renderMissions(game);
+      renderPlanetSelector(game);
       updateUI('reset');
     }
   });

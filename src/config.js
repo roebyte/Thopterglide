@@ -109,44 +109,44 @@
       name: 'Not-Impuls-Triebwerk',
       icon: '🔥',
       desc: 'Stärkerer Startschub & größeres goldenes „Perfekte Zündung“-Fenster.',
-      maxLevel: 5,
-      costs: [60, 160, 360, 720, 1300]
+      maxLevel: 7,
+      costs: [60, 160, 360, 720, 1300, 2100, 3200]
     },
     {
       id: 'wings',
       name: 'Libellen-Flügel',
       icon: '🪽',
-      desc: 'Besserer Auftrieb beim Gleiten und weniger Luftwiderstand in der Höhe.',
-      maxLevel: 5,
-      costs: [55, 150, 340, 680, 1250]
+      desc: 'Besserer Auftrieb beim Gleiten und weniger Luftwiderstand bis in die Stratosphäre.',
+      maxLevel: 7,
+      costs: [55, 150, 340, 680, 1250, 2000, 3000]
     },
     {
       id: 'skids',
       name: 'Gleit-Rumpf',
       icon: '🛷',
       desc: 'Polierter Wüsten-Bauchpanzer: schnelleres Bauch-Rutschen bergab, stärkere Rampen & weniger Treibsand-Bremsung.',
-      maxLevel: 5,
-      costs: [55, 145, 330, 660, 1200]
+      maxLevel: 7,
+      costs: [55, 145, 330, 660, 1200, 1900, 2900]
     },
     {
       id: 'flaps',
       name: 'Not-Flügelschlag',
       icon: '⚡',
       desc: 'Mehr maximale Flügelschläge im Flug. Rutschen, Sturzflüge, Jetstreams, Windzellen & der Takt-Impuls laden sie wieder auf!',
-      maxLevel: 4,
-      costs: [95, 260, 580, 1150]
+      maxLevel: 6,
+      costs: [95, 260, 580, 1150, 1850, 2800]
     },
     {
       id: 'shield',
       name: 'Holtzman-Startschild',
       icon: '🛡',
       desc: 'Starte jeden Flug mit einem Schild, der Felsen, Harvester-Flanken & Drohnen in Boosts verwandelt.',
-      maxLevel: 3,
-      costs: [120, 340, 780]
+      maxLevel: 4,
+      costs: [120, 340, 780, 1500]
     }
   ];
 
-  // All 16 discoverable Arrakis Codex entries
+  // All 22 discoverable Arrakis & Orbit Codex entries
   const CODEX = [
     {
       id: 'drum_sand',
@@ -275,6 +275,54 @@
       icon: '🛡',
       color: '#22d3ee',
       shortDesc: 'Lädt deinen kinetischen Schild auf. Verwandelt Felsen, Harvester-Flanken & Drohnen in Abprall-Boosts!'
+    },
+    {
+      id: 'weather_sat',
+      name: 'Fremen-Wettersatellit',
+      category: 'boost',
+      icon: '🛰',
+      color: '#38bdf8',
+      shortDesc: 'Versteckter Aufklärungssatellit in der Stratosphäre. Schleudert dich per Impuls-Strahl direkt Richtung Orbit!'
+    },
+    {
+      id: 'bg_ship',
+      name: 'Bene-Gesserit-Schiff',
+      category: 'special',
+      icon: '👁',
+      color: '#c084fc',
+      shortDesc: 'Schweigender Monolith der Schwesternschaft. Sein Suspensor-Feld verleiht dir Spice-Trance und gewaltigen Orbit-Schub!'
+    },
+    {
+      id: 'heighliner',
+      name: 'Gilden-Highliner',
+      category: 'special',
+      icon: '🌌',
+      color: '#22d3ee',
+      shortDesc: 'Gigantisches Raumschiff der Raumfahrergilde im Orbit. Flieg in sein Portal für einen Raumfaltungs-Warp zu anderen Planeten!'
+    },
+    {
+      id: 'planet_caladan',
+      name: 'Planet Caladan',
+      category: 'special',
+      icon: '🌊',
+      color: '#34d399',
+      shortDesc: 'Heimatwelt des Hauses Atreides: weniger Schwerkraft, smaragdgrüne Küsten & +35 % Solari-Ausbeute!'
+    },
+    {
+      id: 'planet_giedi',
+      name: 'Planet Giedi Prime',
+      category: 'special',
+      icon: '🌑',
+      color: '#f87171',
+      shortDesc: 'Düstere Industriewelt unter der Schwarzen Sonne der Harkonnen: +30 % Spice & +55 % Solari!'
+    },
+    {
+      id: 'planet_salusa',
+      name: 'Planet Salusa Secundus',
+      category: 'special',
+      icon: '🔥',
+      color: '#fb923c',
+      shortDesc: 'Gefürchtete Sardaukar-Sturmwelt unter blutrotem Himmel: +50 % Spice & +80 % Solari!'
     }
   ];
 
@@ -580,8 +628,302 @@
     { id: 'drum_2', label: '2× über Trommelsand boosten', shortLabel: '2× Trommelsand', icon: '🥁', stat: 'drumSand', target: 2, reward: 40, unit: '' },
     { id: 'rhythm_1', label: '1× Takt-Impuls treffen (0 Flügel)', shortLabel: '1× Takt-Impuls', icon: '⚡', stat: 'rhythmHits', target: 1, reward: 55, unit: '' },
     { id: 'spice_40', label: '40 Spice in einem Flug sammeln', shortLabel: '40 Spice', icon: '✦', stat: 'spiceRun', target: 40, reward: 45, unit: '' },
-    { id: 'combo_5', label: 'Kombo x5 erreichen', shortLabel: 'Kombo x5', icon: '🔥', stat: 'bestCombo', target: 5, reward: 50, unit: '' }
+    { id: 'combo_5', label: 'Kombo x5 erreichen', shortLabel: 'Kombo x5', icon: '🔥', stat: 'bestCombo', target: 5, reward: 50, unit: '' },
+    { id: 'alt_70', label: 'Stratosphäre erreichen (70 m Höhe)', shortLabel: '70 m Höhe', icon: '🛰', stat: 'maxAltitude', target: 70, reward: 65, unit: 'm' },
+    { id: 'strat_hit', label: '1× Satellit oder Bene-Gesserit-Schiff', shortLabel: '1× Orbit-Objekt', icon: '👁', stat: 'orbitalHits', target: 1, reward: 75, unit: '' },
+    { id: 'warp_1', label: '1× Highliner-Planetenwarp', shortLabel: '1× Warp', icon: '🌌', stat: 'warps', target: 1, reward: 120, unit: '' }
   ];
+
+  // 4 playable Dune worlds reachable via Guild Heighliner Spacefold Warp
+  const PLANETS = [
+    {
+      id: 'arrakis',
+      name: 'Arrakis',
+      shortName: 'Arrakis',
+      icon: '🏜',
+      subtitle: 'Wüstenplanet • Standard-Belohnungen',
+      codexId: null,
+      accent: '#e8a849',
+      atmosphereColor: [255, 178, 92],
+      sunStyle: 'desert',
+      gravityMult: 1.0,
+      dragMult: 1.0,
+      spiceMult: 1.0,
+      solariMult: 1.0,
+      biomes: BIOMES
+    },
+    {
+      id: 'caladan',
+      name: 'Caladan',
+      shortName: 'Caladan',
+      icon: '🌊',
+      subtitle: 'Ozeanwelt • -6 % Schwerkraft • +35 % Solari',
+      codexId: 'planet_caladan',
+      accent: '#34d399',
+      atmosphereColor: [56, 189, 248],
+      sunStyle: 'ocean',
+      gravityMult: 0.94,
+      dragMult: 0.92,
+      spiceMult: 1.15,
+      solariMult: 1.35,
+      biomes: [
+        {
+          at: 0,
+          name: 'Smaragdküste',
+          skyTop: [34, 88, 128],
+          skyMid: [74, 152, 178],
+          skyBottom: [152, 214, 218],
+          sunColor: [240, 253, 250],
+          sunGlow: [125, 211, 252],
+          ridge1: [32, 92, 108],
+          ridge2: [24, 72, 86],
+          ridge3: [18, 52, 66],
+          sandTop: [98, 178, 158],
+          sandMid: [42, 118, 112],
+          sandDeep: [18, 62, 68],
+          crest: [198, 246, 232],
+          stars: 0.08,
+          moonAlpha: 0.35
+        },
+        {
+          at: 800,
+          name: 'Nebel-Fjorde',
+          skyTop: [24, 64, 106],
+          skyMid: [54, 118, 154],
+          skyBottom: [124, 186, 202],
+          sunColor: [224, 242, 254],
+          sunGlow: [94, 234, 212],
+          ridge1: [28, 78, 98],
+          ridge2: [20, 58, 78],
+          ridge3: [14, 42, 58],
+          sandTop: [76, 156, 148],
+          sandMid: [34, 98, 104],
+          sandDeep: [16, 48, 60],
+          crest: [167, 243, 208],
+          stars: 0.24,
+          moonAlpha: 0.52
+        },
+        {
+          at: 1800,
+          name: 'Sturm-Archipel',
+          skyTop: [16, 40, 76],
+          skyMid: [36, 82, 122],
+          skyBottom: [84, 146, 176],
+          sunColor: [207, 250, 254],
+          sunGlow: [56, 189, 248],
+          ridge1: [22, 58, 86],
+          ridge2: [16, 42, 68],
+          ridge3: [10, 28, 48],
+          sandTop: [62, 134, 146],
+          sandMid: [26, 78, 98],
+          sandDeep: [12, 36, 54],
+          crest: [147, 197, 253],
+          stars: 0.58,
+          moonAlpha: 0.78
+        },
+        {
+          at: 3000,
+          name: 'Sternenmeer',
+          skyTop: [8, 22, 52],
+          skyMid: [20, 52, 92],
+          skyBottom: [52, 108, 148],
+          sunColor: [224, 242, 254],
+          sunGlow: [45, 212, 191],
+          ridge1: [16, 44, 72],
+          ridge2: [12, 30, 56],
+          ridge3: [8, 18, 38],
+          sandTop: [54, 122, 144],
+          sandMid: [20, 62, 88],
+          sandDeep: [10, 26, 44],
+          crest: [165, 243, 252],
+          stars: 0.9,
+          moonAlpha: 0.95
+        }
+      ]
+    },
+    {
+      id: 'giedi_prime',
+      name: 'Giedi Prime',
+      shortName: 'Giedi Prime',
+      icon: '🌑',
+      subtitle: 'Schwarze Sonne • +30 % Spice • +55 % Solari',
+      codexId: 'planet_giedi',
+      accent: '#f87171',
+      atmosphereColor: [239, 68, 68],
+      sunStyle: 'eclipse',
+      gravityMult: 1.05,
+      dragMult: 0.95,
+      spiceMult: 1.30,
+      solariMult: 1.55,
+      biomes: [
+        {
+          at: 0,
+          name: 'Asche-Industrie',
+          skyTop: [24, 24, 28],
+          skyMid: [58, 56, 62],
+          skyBottom: [112, 104, 106],
+          sunColor: [20, 18, 22],
+          sunGlow: [248, 113, 113],
+          ridge1: [64, 62, 68],
+          ridge2: [44, 42, 48],
+          ridge3: [28, 26, 32],
+          sandTop: [124, 118, 120],
+          sandMid: [74, 70, 76],
+          sandDeep: [32, 30, 36],
+          crest: [212, 198, 198],
+          stars: 0.35,
+          moonAlpha: 0.45
+        },
+        {
+          at: 800,
+          name: 'Schwarze Sonne',
+          skyTop: [18, 14, 20],
+          skyMid: [62, 34, 38],
+          skyBottom: [122, 68, 64],
+          sunColor: [12, 10, 14],
+          sunGlow: [239, 68, 68],
+          ridge1: [58, 42, 46],
+          ridge2: [38, 26, 32],
+          ridge3: [24, 16, 22],
+          sandTop: [118, 96, 98],
+          sandMid: [68, 52, 56],
+          sandDeep: [28, 20, 26],
+          crest: [248, 180, 180],
+          stars: 0.55,
+          moonAlpha: 0.65
+        },
+        {
+          at: 1800,
+          name: 'Kessel-Schluchten',
+          skyTop: [16, 10, 16],
+          skyMid: [54, 22, 26],
+          skyBottom: [134, 48, 44],
+          sunColor: [10, 8, 12],
+          sunGlow: [220, 38, 38],
+          ridge1: [48, 28, 32],
+          ridge2: [32, 18, 24],
+          ridge3: [20, 12, 16],
+          sandTop: [108, 76, 78],
+          sandMid: [58, 38, 42],
+          sandDeep: [24, 14, 18],
+          crest: [252, 165, 165],
+          stars: 0.72,
+          moonAlpha: 0.8
+        },
+        {
+          at: 3000,
+          name: 'Barons-Zitadelle',
+          skyTop: [10, 8, 14],
+          skyMid: [42, 14, 20],
+          skyBottom: [108, 28, 32],
+          sunColor: [8, 6, 10],
+          sunGlow: [239, 68, 68],
+          ridge1: [36, 20, 24],
+          ridge2: [24, 14, 18],
+          ridge3: [14, 8, 12],
+          sandTop: [96, 60, 64],
+          sandMid: [48, 28, 34],
+          sandDeep: [18, 10, 14],
+          crest: [248, 113, 113],
+          stars: 0.92,
+          moonAlpha: 0.95
+        }
+      ]
+    },
+    {
+      id: 'salusa_secundus',
+      name: 'Salusa Secundus',
+      shortName: 'Salusa',
+      icon: '🔥',
+      subtitle: 'Sardaukar-Sturmwelt • +50 % Spice • +80 % Solari',
+      codexId: 'planet_salusa',
+      accent: '#fb923c',
+      atmosphereColor: [251, 146, 60],
+      sunStyle: 'crimson',
+      gravityMult: 1.02,
+      dragMult: 0.88,
+      spiceMult: 1.50,
+      solariMult: 1.80,
+      biomes: [
+        {
+          at: 0,
+          name: 'Sardaukar-Ödland',
+          skyTop: [96, 28, 26],
+          skyMid: [178, 64, 38],
+          skyBottom: [240, 134, 72],
+          sunColor: [255, 224, 178],
+          sunGlow: [251, 113, 60],
+          ridge1: [118, 44, 36],
+          ridge2: [86, 30, 28],
+          ridge3: [54, 18, 20],
+          sandTop: [198, 106, 68],
+          sandMid: [138, 62, 42],
+          sandDeep: [66, 26, 22],
+          crest: [254, 215, 170],
+          stars: 0.25,
+          moonAlpha: 0.45
+        },
+        {
+          at: 800,
+          name: 'Strahlungs-Ebene',
+          skyTop: [74, 22, 34],
+          skyMid: [158, 48, 38],
+          skyBottom: [232, 112, 62],
+          sunColor: [254, 215, 170],
+          sunGlow: [249, 115, 22],
+          ridge1: [104, 36, 38],
+          ridge2: [72, 24, 28],
+          ridge3: [44, 14, 20],
+          sandTop: [184, 92, 62],
+          sandMid: [122, 52, 38],
+          sandDeep: [56, 20, 18],
+          crest: [253, 186, 116],
+          stars: 0.45,
+          moonAlpha: 0.65
+        },
+        {
+          at: 1800,
+          name: 'Imperiale Zitadelle',
+          skyTop: [46, 16, 32],
+          skyMid: [128, 34, 36],
+          skyBottom: [214, 88, 52],
+          sunColor: [253, 186, 116],
+          sunGlow: [239, 68, 68],
+          ridge1: [84, 28, 34],
+          ridge2: [56, 18, 24],
+          ridge3: [34, 10, 16],
+          sandTop: [164, 78, 56],
+          sandMid: [104, 42, 34],
+          sandDeep: [46, 16, 16],
+          crest: [251, 146, 60],
+          stars: 0.72,
+          moonAlpha: 0.82
+        },
+        {
+          at: 3000,
+          name: 'Blutmond-Kamm',
+          skyTop: [24, 10, 24],
+          skyMid: [94, 22, 32],
+          skyBottom: [184, 62, 42],
+          sunColor: [252, 165, 165],
+          sunGlow: [220, 38, 38],
+          ridge1: [62, 20, 28],
+          ridge2: [40, 12, 20],
+          ridge3: [24, 8, 14],
+          sandTop: [148, 64, 52],
+          sandMid: [88, 32, 30],
+          sandDeep: [38, 12, 14],
+          crest: [252, 165, 165],
+          stars: 0.94,
+          moonAlpha: 0.98
+        }
+      ]
+    }
+  ];
+
+  function getPlanetById(id) {
+    return PLANETS.find((p) => p.id === id) || PLANETS[0];
+  }
 
   function getSkinById(id) {
     return SKINS.find((s) => s.id === id) || SKINS[0];
@@ -615,7 +957,9 @@
       spice: 0,
       solari: 60,
       bestDistance: 0,
+      bestAltitude: 0,
       totalRuns: 0,
+      totalWarps: 0,
       upgrades: {
         booster: 0,
         wings: 0,
@@ -627,6 +971,8 @@
       ownedSkins: ['classic'],
       foilSkins: [],
       equippedSkin: 'classic',
+      unlockedPlanets: ['arrakis'],
+      selectedPlanet: 'arrakis',
       missions: generateMissions(3),
       completedMissions: 0,
       muted: false
@@ -652,6 +998,16 @@
         ? Array.from(new Set(parsed.foilSkins.filter((id) => ownedSet.has(id))))
         : [];
       const equippedSkin = ownedSet.has(parsed.equippedSkin) ? parsed.equippedSkin : 'classic';
+
+      const validPlanetIds = new Set(PLANETS.map((p) => p.id));
+      const planetSet = new Set(['arrakis']);
+      if (Array.isArray(parsed.unlockedPlanets)) {
+        parsed.unlockedPlanets.forEach((id) => {
+          if (validPlanetIds.has(id)) planetSet.add(id);
+        });
+      }
+      const unlockedPlanets = Array.from(planetSet);
+      const selectedPlanet = planetSet.has(parsed.selectedPlanet) ? parsed.selectedPlanet : 'arrakis';
 
       const validMissionIds = new Set(MISSION_TEMPLATES.map((m) => m.id));
       const missions = [];
@@ -688,12 +1044,16 @@
         spice: Math.max(0, Number(parsed.spice) || 0),
         solari,
         bestDistance: Math.max(0, Number(parsed.bestDistance) || 0),
+        bestAltitude: Math.max(0, Math.floor(Number(parsed.bestAltitude) || 0)),
         totalRuns: Math.max(0, Number(parsed.totalRuns) || 0),
+        totalWarps: Math.max(0, Math.floor(Number(parsed.totalWarps) || 0)),
         upgrades: Object.assign({}, base.upgrades, parsed.upgrades || {}),
         codex: Array.isArray(parsed.codex) ? parsed.codex : [],
         ownedSkins,
         foilSkins,
         equippedSkin,
+        unlockedPlanets,
+        selectedPlanet,
         missions,
         completedMissions: Math.max(0, Number(parsed.completedMissions) || 0),
         muted: Boolean(parsed.muted)
@@ -719,6 +1079,8 @@
 
   window.TG.CONFIG = CONFIG;
   window.TG.BIOMES = BIOMES;
+  window.TG.PLANETS = PLANETS;
+  window.TG.getPlanetById = getPlanetById;
   window.TG.UPGRADES = UPGRADES;
   window.TG.CODEX = CODEX;
   window.TG.SKIN_RARITIES = SKIN_RARITIES;

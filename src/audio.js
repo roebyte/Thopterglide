@@ -303,6 +303,28 @@
         this._tone('triangle', 349.23, 523.25, 0.28, 0.1, 0.05);
       }
     }
+
+    playSatelliteBoost() {
+      this._tone('sine', 640, 1420, 0.16, 0.12);
+      this._tone('triangle', 980, 1960, 0.2, 0.09, 0.05);
+      this._noiseBurst(0.18, 1200, 1.4, 0.16, 'bandpass', 2600);
+    }
+
+    playBeneGesserit() {
+      this._tone('sine', 220, 220, 0.72, 0.14);
+      this._tone('triangle', 329.63, 440, 0.76, 0.12, 0.05);
+      this._tone('sine', 493.88, 659.25, 0.85, 0.11, 0.12);
+      this._noiseBurst(0.45, 520, 1.6, 0.14, 'bandpass', 1800);
+    }
+
+    playSpacefoldWarp() {
+      this._noiseBurst(1.15, 95, 1.1, 0.36, 'lowpass', 1800);
+      const chord = [146.83, 220, 293.66, 440, 587.33, 880];
+      chord.forEach((f, i) => {
+        this._tone('triangle', f, f * 1.15, 0.9, 0.11, i * 0.08);
+      });
+      this._tone('sine', 70, 32, 1.1, 0.22, 0.05);
+    }
   }
 
   window.TG.Audio = new SoundEngine();

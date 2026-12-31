@@ -12,10 +12,10 @@ Dein Hauptmotor ist ausgefallen — mit einem letzten Not-Impuls schleuderst du 
 - **Flügel-Dynamo & Takt-Impuls:** Rutschen, Sturzflüge, Jetstreams & Windzellen laden den Not-Flügelschlag auf – bei `0` Flügeln rettet dich ein pulsierendes Timing-Minigame!
 - **Trommelsand-Dünen**, **Gewürzfelder**, **Spice-Harvester** (oben bouncen, seitlich ausweichen!), **Coriolis-Jetstreams**, **Fremen-Klopfer** (lockt Würmer direkt in die Landezone), **Spice-Geysire**, **Carryalls**, **Impuls-Minen**, **Holtzman-Schilde**, **Treibsand-Senken**, **Harkonnen-Drohnen** & **Basalt-Felsnadeln**
 - **Seltene Sandwürmer in 4 Größen** (*Jungwurm*, *Sandwurm*, *Großer Shai-Hulud* & der legendäre, bildschirmfüllende *Der Alte Mann*)
-- **4 Biome** (*Erg von Arrakeen → Gewürzbecken → Schildwall-Schluchten → Die Tiefe Wüste*)
-- **Solari (◉), Flug-Missionen, Karten-Packs & 8 Thopter-Skins:** Verdiene Solari unabhängig von Spice (Meilensteine, Würmer, Harvester, Sturzflüge, Takt-Impuls & Missionen), öffne 3 Pack-Stufen mit 3D-Karten-Flip und sammle 8 einzigartige Ornithopter-Skins inklusive glänzender **★ FOIL**-Upgrades!
-- **Thopter-Werkstatt** (5 aufrüstbare Systeme) & **Arrakis-Kodex (16 Einträge)** mit `localStorage`-Speicherung
-- **Prozeduraler Web-Audio-Sound** (Wind, Sandrutschen, Sturm-Grollen, Wurm-Gebrüll, Spice- & Solari-Chimes, Pack-Openings)
+- **4 Biome pro Planet & 4 Dune-Welten:** Steige durch **Stratosphäre & Orbit** hinauf zu **Fremen-Wettersatelliten**, **Bene-Gesserit-Schiffen** und dem **Gilden-Highliner** und falte den Raum nach **Arrakis**, **Caladan**, **Giedi Prime** & **Salusa Secundus**!
+- **Solari (◉), 15 Flug-Missionen, Karten-Packs & 8 Thopter-Skins:** Verdiene Solari unabhängig von Spice, öffne 3 Pack-Stufen mit 3D-Karten-Flip und sammle 8 einzigartige Ornithopter-Skins inklusive glänzender **★ FOIL**-Upgrades!
+- **Erweiterte Thopter-Werkstatt** (bis Stufe 7/6/4) & **Arrakis- & Orbit-Kodex (22 Einträge)** mit `localStorage`-Speicherung
+- **Prozeduraler Web-Audio-Sound** (Wind, Sandrutschen, Sturm-Grollen, Wurm-Gebrüll, Spice- & Solari-Chimes, Pack-Openings & Raumfaltungs-Warp)
 
 ## Steuerung
 | Taste / Aktion | Effekt |
