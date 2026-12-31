@@ -9,12 +9,13 @@ Dein Hauptmotor ist ausgefallen — mit einem letzten Not-Impuls schleuderst du 
 
 ### Highlights
 - **Bauch-Rutsch-Thopter** ohne Kufen mit eingeklappbaren Libellen-Flügeln und Cockpit-Pilot
-- **Flügel-Dynamo & Takt-Impuls:** Rutschen, Sturzflüge, Jetstreams & Windzellen laden den Not-Flügelschlag auf – bei `0` Flügeln rettet dich ein pulsierendes Timing-Minigame!
+- **Boden-Dynamo (max. 4× pro Run):** Der unendliche Takt-Impuls ist Geschichte – nur Bodenmanöver (perfekte Sturzflüge, schnelles Rutschen, Trommelsand, Harvester-Bounce & Sandwürmer) laden den Not-Flügelschlag mit steigenden Kosten auf (Wettersatelliten geben +50 % Not-Ladung)!
 - **Trommelsand-Dünen**, **Gewürzfelder**, **Spice-Harvester** (oben bouncen, seitlich ausweichen!), **Coriolis-Jetstreams**, **Fremen-Klopfer** (lockt Würmer direkt in die Landezone), **Spice-Geysire**, **Carryalls**, **Impuls-Minen**, **Holtzman-Schilde**, **Treibsand-Senken**, **Harkonnen-Drohnen** & **Basalt-Felsnadeln**
-- **Seltene Sandwürmer in 4 Größen** (*Jungwurm*, *Sandwurm*, *Großer Shai-Hulud* & der legendäre, bildschirmfüllende *Der Alte Mann*)
-- **4 Biome pro Planet & 4 Dune-Welten:** Steige durch **Stratosphäre & Orbit** hinauf zu **Fremen-Wettersatelliten**, **Bene-Gesserit-Schiffen** und dem **Gilden-Highliner** und falte den Raum nach **Arrakis**, **Caladan**, **Giedi Prime** & **Salusa Secundus**!
+- **Seltene Sandwürmer in 4 Größen** (nur auf Arrakis!) – *Jungwurm*, *Sandwurm*, *Großer Shai-Hulud* & der legendäre, bildschirmfüllende *Der Alte Mann*
+- **Tiefer Orbit (245–310 m) & 3 neue Gefahren:** Überquere **Stratosphäre**, **Obere Stratosphäre** und **Orbit** vorbei an **Coriolis-Gewitterwolken**, **Harkonnen-Fregatten** (oben riskanter Katapult-Bounce!) und **Abwehr-Satelliten** bis zum **Gilden-Highliner**!
+- **Arrakis & 3 begrenzte Bonus-Welten:** Spice & Sandwürmer gibt es exklusiv auf Arrakis. **Caladan (750 m)**, **Giedi Prime (850 m)** & **Salusa Secundus (950 m)** sind zeitlose High-Risk/High-Reward-Bonuslevel mit eigenen Mechaniken (Water-Skimming, Öl-Rampen, Lava-Thermik), exklusiven Ressourcen (`💧`, `⬢`, `🜂`) und einem **Rückkehr-Portal** zurück nach Arrakis!
 - **Solari (◉), 15 Flug-Missionen, Karten-Packs & 8 Thopter-Skins:** Verdiene Solari unabhängig von Spice, öffne 3 Pack-Stufen mit 3D-Karten-Flip und sammle 8 einzigartige Ornithopter-Skins inklusive glänzender **★ FOIL**-Upgrades!
-- **Erweiterte Thopter-Werkstatt** (bis Stufe 7/6/4) & **Arrakis- & Orbit-Kodex (22 Einträge)** mit `localStorage`-Speicherung
+- **Erweiterte Thopter-Werkstatt** (bis Stufe 7/6/4) & **Arrakis- & Orbit-Kodex (25 Einträge)** mit `localStorage`-Speicherung
 - **Prozeduraler Web-Audio-Sound** (Wind, Sandrutschen, Sturm-Grollen, Wurm-Gebrüll, Spice- & Solari-Chimes, Pack-Openings & Raumfaltungs-Warp)
 
 ## Steuerung

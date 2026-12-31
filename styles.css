@@ -221,79 +221,6 @@ html, body {
   transition: width 0.08s linear;
 }
 
-/* Desktop Rhythm Timing Pill (0-flap mini-game) */
-.desktop-rhythm-pill {
-  position: fixed;
-  bottom: calc(62px + var(--sab));
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 5px;
-  padding: 8px 14px;
-  border-radius: 14px;
-  background: rgba(22, 13, 8, 0.9);
-  border: 1.5px solid rgba(251, 191, 36, 0.68);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.52);
-  pointer-events: none;
-  z-index: 10;
-}
-
-.desktop-rhythm-pill.in-sweetspot {
-  border-color: #fef08a;
-  box-shadow: 0 0 22px rgba(253, 224, 71, 0.62);
-}
-
-.rhythm-pill-label {
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  color: var(--gold-bright);
-  white-space: nowrap;
-}
-
-.rhythm-pill-track {
-  position: relative;
-  width: 210px;
-  height: 9px;
-  border-radius: 99px;
-  background: rgba(255, 255, 255, 0.14);
-  overflow: hidden;
-}
-
-.rhythm-pill-zone {
-  position: absolute;
-  left: 68%;
-  width: 30%;
-  top: 0;
-  bottom: 0;
-  background: rgba(253, 224, 71, 0.45);
-  border-left: 1.5px solid #fde047;
-  border-right: 1.5px solid #fde047;
-}
-
-.rhythm-pill-marker {
-  position: absolute;
-  top: -1px;
-  bottom: -1px;
-  left: 0%;
-  width: 8px;
-  border-radius: 99px;
-  background: #34d399;
-  box-shadow: 0 0 10px #34d399;
-  transform: translateX(-50%);
-}
-
-.desktop-rhythm-pill.in-sweetspot .rhythm-pill-marker {
-  background: #fef08a;
-  box-shadow: 0 0 12px #fde047;
-}
-
-body.is-touch .desktop-rhythm-pill {
-  display: none !important;
-}
-
 .buff-special {
   background: linear-gradient(90deg, rgba(180, 83, 9, 0.92), rgba(153, 27, 27, 0.92));
   border: 1px solid #fde047;
@@ -610,53 +537,6 @@ body.is-touch .desktop-rhythm-pill {
   transition: width 0.08s linear;
 }
 
-.touch-rhythm-ring {
-  position: absolute;
-  inset: -6px;
-  border-radius: 24px;
-  border: 2.5px solid rgba(52, 211, 153, 0.0);
-  pointer-events: none;
-  opacity: 0;
-  transform: scale(1);
-  transition: opacity 0.12s ease, border-color 0.08s ease;
-}
-
-.touch-btn-flap.is-rhythm {
-  opacity: 1 !important;
-  border-color: rgba(251, 191, 36, 0.82);
-  background: rgba(44, 24, 10, 0.78);
-}
-
-.touch-btn-flap.is-rhythm .touch-btn-label {
-  color: var(--gold-bright);
-}
-
-.touch-btn-flap.is-rhythm .touch-rhythm-ring {
-  opacity: 0.92;
-  border-color: rgba(52, 211, 153, 0.85);
-  transform: scale(var(--rhythm-scale, 1));
-}
-
-.touch-btn-flap.is-rhythm.in-sweetspot {
-  border-color: #fef08a;
-  box-shadow: 0 0 26px rgba(253, 224, 71, 0.78);
-}
-
-.touch-btn-flap.is-rhythm.in-sweetspot .touch-rhythm-ring {
-  border-color: #fef08a;
-  box-shadow: 0 0 18px rgba(253, 224, 71, 0.75);
-}
-
-.touch-btn-flap.is-rhythm-hit {
-  border-color: #6ee7b7 !important;
-  box-shadow: 0 0 26px rgba(52, 211, 153, 0.85) !important;
-}
-
-.touch-btn-flap.is-rhythm-miss {
-  border-color: #f87171 !important;
-  box-shadow: 0 0 18px rgba(239, 68, 68, 0.55) !important;
-}
-
 .touch-btn:active,
 .touch-btn.is-active {
   transform: scale(0.95);
@@ -673,12 +553,12 @@ body.is-touch .desktop-rhythm-pill {
   color: #fef08a;
 }
 
-.touch-btn.is-depleted:not(.is-rhythm) {
-  opacity: 0.48;
-  border-color: rgba(246, 227, 197, 0.24);
+.touch-btn.is-depleted {
+  opacity: 0.56;
+  border-color: rgba(246, 227, 197, 0.28);
 }
 
-.touch-btn.is-depleted:not(.is-rhythm) .touch-btn-label {
+.touch-btn.is-depleted .touch-btn-label {
   color: var(--muted);
 }
 
@@ -764,53 +644,46 @@ body.is-touch .desktop-rhythm-pill {
   color: var(--muted);
 }
 
-/* Etappe 3: Planet Selector, Stratosphere/Orbit Buff & Summary Altitude Note */
-.planet-selector {
+/* Planet Resource Bar & 3-tier Stratosphere/Orbit Buff */
+.resource-bar {
   display: flex;
   justify-content: center;
-  flex-wrap: wrap;
-  gap: 6px;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 8px;
   margin-top: 10px;
 }
 
-.planet-chip {
+.resource-pill {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 5px 10px;
+  padding: 4px 11px;
   border-radius: 999px;
-  border: 1px solid var(--border-subtle);
-  background: rgba(255, 255, 255, 0.055);
-  color: var(--muted);
-  font-size: 11.5px;
+  border: 1px solid color-mix(in srgb, var(--res-accent, var(--gold)) 52%, transparent);
+  background: rgba(15, 23, 42, 0.56);
+  color: var(--cream);
+  font-size: 12px;
   font-weight: 800;
-  cursor: pointer;
   white-space: nowrap;
-  transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
 }
 
-.planet-chip:hover:not(:disabled) {
-  color: var(--cream);
-  background: rgba(255, 255, 255, 0.1);
-  transform: translateY(-1px);
-}
-
-.planet-chip.active {
-  border-color: var(--planet-accent, var(--gold));
-  background: rgba(255, 255, 255, 0.12);
-  color: var(--cream);
-  box-shadow: 0 0 14px rgba(232, 168, 73, 0.24);
-}
-
-.planet-chip.locked {
-  opacity: 0.45;
-  cursor: not-allowed;
+.resource-pill strong {
+  color: var(--res-accent, var(--gold-bright));
+  font-variant-numeric: tabular-nums;
 }
 
 .buff-chip.buff-altitude {
   background: linear-gradient(90deg, rgba(49, 46, 129, 0.88), rgba(14, 116, 144, 0.88));
   border-color: #67e8f9;
   color: #e0f2fe;
+}
+
+.buff-chip.buff-altitude.is-upper {
+  background: linear-gradient(90deg, rgba(107, 33, 168, 0.9), rgba(157, 23, 77, 0.88));
+  border-color: #f0abfc;
+  color: #fae8ff;
+  box-shadow: 0 0 14px rgba(192, 132, 252, 0.36);
 }
 
 .buff-chip.buff-altitude.is-orbit {
@@ -2249,14 +2122,14 @@ body.is-touch .buff-chip {
     margin-top: 7px;
     gap: 6px;
   }
-  .planet-selector {
+  .resource-bar {
     margin-top: 6px;
-    gap: 5px;
+    gap: 6px;
   }
-  .planet-chip {
-    padding: 3px 8px;
-    font-size: 10.5px;
-    min-height: 26px;
+  .resource-pill {
+    padding: 3px 9px;
+    font-size: 11px;
+    min-height: 24px;
   }
   .summary-altitude-note {
     font-size: 10.5px;

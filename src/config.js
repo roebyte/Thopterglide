@@ -132,7 +132,7 @@
       id: 'flaps',
       name: 'Not-Flügelschlag',
       icon: '⚡',
-      desc: 'Mehr maximale Flügelschläge im Flug. Rutschen, Sturzflüge, Jetstreams, Windzellen & der Takt-Impuls laden sie wieder auf!',
+      desc: 'Mehr maximale Flügelschläge. Nur echte Boden-Manöver (Rutschen, Sturzflüge, Harvester, Würmer) laden sie mit steigenden Kosten nach (max. 4×/Run)!',
       maxLevel: 6,
       costs: [95, 260, 580, 1150, 1850, 2800]
     },
@@ -146,7 +146,7 @@
     }
   ];
 
-  // All 22 discoverable Arrakis & Orbit Codex entries
+  // All 25 discoverable Arrakis, Orbit & Bonus World Codex entries
   const CODEX = [
     {
       id: 'drum_sand',
@@ -162,7 +162,7 @@
       category: 'slide',
       icon: '✧',
       color: '#c084fc',
-      shortDesc: 'Glitzernde Melange-Adern direkt auf dem Dünensand! Rutsche oder streife flach darüber, um kostbares Spice abzuschöpfen.'
+      shortDesc: 'Glitzernde Melange-Adern exklusiv auf Arrakis! Rutsche oder streife flach darüber, um kostbares Spice abzuschöpfen.'
     },
     {
       id: 'quicksand',
@@ -178,7 +178,7 @@
       category: 'special',
       icon: '🪱',
       color: '#f59e0b',
-      shortDesc: 'Seltener Riesenwurm in 4 Größen: Jungwurm, Sandwurm, Großer Shai-Hulud & legendärer Riesenwurm. Lädt +1 Flügelschlag beim Aufspringen!'
+      shortDesc: 'Seltener Riesenwurm exklusiv auf Arrakis in 4 Größen! Lädt beim Aufspringen deinen Boden-Dynamo auf.'
     },
     {
       id: 'colossal_worm',
@@ -194,7 +194,7 @@
       category: 'special',
       icon: '🚜',
       color: '#f97316',
-      shortDesc: 'Gigantische Erntemaschine! Von OBEN drauf bouncen = riesiger Turbinen-Sprung + 1 Flügelschlag. Seitlich droht Totalschaden!'
+      shortDesc: 'Gigantische Erntemaschine! Von OBEN drauf bouncen = riesiger Turbinen-Sprung + Dynamo-Aufladung. Seitlich droht Totalschaden!'
     },
     {
       id: 'jetstream',
@@ -202,7 +202,7 @@
       category: 'boost',
       icon: '💨',
       color: '#38bdf8',
-      shortDesc: 'Rasender Höhen-Windtunnel in der Luft: Beschleunigt deinen Thopter massiv nach vorn und lädt den Flügel-Dynamo!'
+      shortDesc: 'Rasender Höhen-Windtunnel in der Luft: Beschleunigt deinen Thopter massiv nach vorn und hebt dich höher in den Himmel!'
     },
     {
       id: 'wind_cell',
@@ -210,7 +210,7 @@
       category: 'boost',
       icon: '🔋',
       color: '#34d399',
-      shortDesc: 'Fremen-Energiezelle im Aufwind: Füllt den Flügel-Dynamo um über 50 % auf und gibt sofort Extra-Tempo!'
+      shortDesc: 'Fremen-Energiezelle im Aufwind: Gibt dir sofort Extra-Tempo und Aufwind (auf Arrakis zusätzlich +Spice)!'
     },
     {
       id: 'geyser',
@@ -277,12 +277,36 @@
       shortDesc: 'Lädt deinen kinetischen Schild auf. Verwandelt Felsen, Harvester-Flanken & Drohnen in Abprall-Boosts!'
     },
     {
+      id: 'storm_cloud',
+      name: 'Coriolis-Gewitterwolke',
+      category: 'hazard',
+      icon: '⛈',
+      color: '#f59e0b',
+      shortDesc: 'Elektrische Höhenwolke in der Stratosphäre! Ein Blitzschock bremst dich ab und drückt dich nach unten (Schild schützt).'
+    },
+    {
+      id: 'harkonnen_frigate',
+      name: 'Harkonnen-Fregatte',
+      category: 'hazard',
+      icon: '🛸',
+      color: '#ef4444',
+      shortDesc: 'Gepanzerter Kreuzer in der oberen Stratosphäre! Seitlich/unten tödlich — von OBEN riskanter Katapult-Abpraller Richtung Orbit!'
+    },
+    {
+      id: 'defense_sat',
+      name: 'Abwehr-Satellit',
+      category: 'hazard',
+      icon: '🔴',
+      color: '#f87171',
+      shortDesc: 'Orbitaler Laser-Satellit vor dem Highliner: Sein EMP-Stoß wirft dich zurück in die Atmosphäre!'
+    },
+    {
       id: 'weather_sat',
       name: 'Fremen-Wettersatellit',
       category: 'boost',
       icon: '🛰',
       color: '#38bdf8',
-      shortDesc: 'Versteckter Aufklärungssatellit in der Stratosphäre. Schleudert dich per Impuls-Strahl direkt Richtung Orbit!'
+      shortDesc: 'Versteckter Aufklärungssatellit in der Stratosphäre. Schleudert dich per Impuls-Strahl Richtung obere Stratosphäre!'
     },
     {
       id: 'bg_ship',
@@ -298,31 +322,31 @@
       category: 'special',
       icon: '🌌',
       color: '#22d3ee',
-      shortDesc: 'Gigantisches Raumschiff der Raumfahrergilde im Orbit. Flieg in sein Portal für einen Raumfaltungs-Warp zu anderen Planeten!'
+      shortDesc: 'Gigantisches Raumschiff im tiefen Orbit (~260+ m). Flieg in sein Portal für ein begrenztes Bonus-Level auf fremden Welten!'
     },
     {
       id: 'planet_caladan',
-      name: 'Planet Caladan',
+      name: 'Bonuswelt: Caladan',
       category: 'special',
       icon: '🌊',
       color: '#34d399',
-      shortDesc: 'Heimatwelt des Hauses Atreides: weniger Schwerkraft, smaragdgrüne Küsten & +35 % Solari-Ausbeute!'
+      shortDesc: '750 m Ozean-Bonuslevel: Hüpfe per Water-Skimming über Wellen, meide Riffe und sammle 💧 Wasser-Kristalle!'
     },
     {
       id: 'planet_giedi',
-      name: 'Planet Giedi Prime',
+      name: 'Bonuswelt: Giedi Prime',
       category: 'special',
       icon: '🌑',
       color: '#f87171',
-      shortDesc: 'Düstere Industriewelt unter der Schwarzen Sonne der Harkonnen: +30 % Spice & +55 % Solari!'
+      shortDesc: '850 m Industrie-Bonuslevel unter der Schwarzen Sonne: Dampfschlote, Öl-Rampen, Fregatten & ⬢ Harkonnen-Erz!'
     },
     {
       id: 'planet_salusa',
-      name: 'Planet Salusa Secundus',
+      name: 'Bonuswelt: Salusa Secundus',
       category: 'special',
       icon: '🔥',
       color: '#fb923c',
-      shortDesc: 'Gefürchtete Sardaukar-Sturmwelt unter blutrotem Himmel: +50 % Spice & +80 % Solari!'
+      shortDesc: '950 m Feuerprobe: Lava-Thermiken, Gewitter, Drohnen & die wertvollen 🜂 Imperialen Siegel!'
     }
   ];
 
@@ -626,22 +650,28 @@
     { id: 'harvester_1', label: '1× auf Spice-Harvester bouncen', shortLabel: '1× Harvester', icon: '🚜', stat: 'harvesters', target: 1, reward: 50, unit: '' },
     { id: 'jetstream_2', label: '2× durch Coriolis-Jetstreams', shortLabel: '2× Jetstream', icon: '💨', stat: 'jetstreams', target: 2, reward: 45, unit: '' },
     { id: 'drum_2', label: '2× über Trommelsand boosten', shortLabel: '2× Trommelsand', icon: '🥁', stat: 'drumSand', target: 2, reward: 40, unit: '' },
-    { id: 'rhythm_1', label: '1× Takt-Impuls treffen (0 Flügel)', shortLabel: '1× Takt-Impuls', icon: '⚡', stat: 'rhythmHits', target: 1, reward: 55, unit: '' },
+    { id: 'stage_clear', label: '1× Planeten-Bonuslevel meistern', shortLabel: '1× Bonuslevel', icon: '🌌', stat: 'stagesCleared', target: 1, reward: 140, unit: '' },
     { id: 'spice_40', label: '40 Spice in einem Flug sammeln', shortLabel: '40 Spice', icon: '✦', stat: 'spiceRun', target: 40, reward: 45, unit: '' },
     { id: 'combo_5', label: 'Kombo x5 erreichen', shortLabel: 'Kombo x5', icon: '🔥', stat: 'bestCombo', target: 5, reward: 50, unit: '' },
-    { id: 'alt_70', label: 'Stratosphäre erreichen (70 m Höhe)', shortLabel: '70 m Höhe', icon: '🛰', stat: 'maxAltitude', target: 70, reward: 65, unit: 'm' },
+    { id: 'alt_120', label: 'Stratosphäre meistern (120 m Höhe)', shortLabel: '120 m Höhe', icon: '🛰', stat: 'maxAltitude', target: 120, reward: 75, unit: 'm' },
     { id: 'strat_hit', label: '1× Satellit oder Bene-Gesserit-Schiff', shortLabel: '1× Orbit-Objekt', icon: '👁', stat: 'orbitalHits', target: 1, reward: 75, unit: '' },
     { id: 'warp_1', label: '1× Highliner-Planetenwarp', shortLabel: '1× Warp', icon: '🌌', stat: 'warps', target: 1, reward: 120, unit: '' }
   ];
 
-  // 4 playable Dune worlds reachable via Guild Heighliner Spacefold Warp
+  // Arrakis = main endless world (exclusive Spice & Sandworms).
+  // Caladan, Giedi Prime & Salusa Secundus = finite high-risk Bonus Stages reached via Orbit Heighliner!
   const PLANETS = [
     {
       id: 'arrakis',
       name: 'Arrakis',
       shortName: 'Arrakis',
       icon: '🏜',
-      subtitle: 'Wüstenplanet • Standard-Belohnungen',
+      isBonusStage: false,
+      stageLength: 0,
+      resourceKey: null,
+      resourceIcon: '✦',
+      resourceName: 'Spice',
+      subtitle: 'Wüstenplanet • Einzige Welt mit Spice & Sandwürmern',
       codexId: null,
       accent: '#e8a849',
       atmosphereColor: [255, 178, 92],
@@ -657,15 +687,20 @@
       name: 'Caladan',
       shortName: 'Caladan',
       icon: '🌊',
-      subtitle: 'Ozeanwelt • -6 % Schwerkraft • +35 % Solari',
+      isBonusStage: true,
+      stageLength: 750,
+      resourceKey: 'caladan',
+      resourceIcon: '💧',
+      resourceName: 'Wasser-Kristall',
+      subtitle: '750 m Ozean-Bonuslevel • Water-Skimming • 💧 Wasser-Kristalle',
       codexId: 'planet_caladan',
       accent: '#34d399',
       atmosphereColor: [56, 189, 248],
       sunStyle: 'ocean',
       gravityMult: 0.94,
       dragMult: 0.92,
-      spiceMult: 1.15,
-      solariMult: 1.35,
+      spiceMult: 0,
+      solariMult: 1.25,
       biomes: [
         {
           at: 0,
@@ -746,15 +781,20 @@
       name: 'Giedi Prime',
       shortName: 'Giedi Prime',
       icon: '🌑',
-      subtitle: 'Schwarze Sonne • +30 % Spice • +55 % Solari',
+      isBonusStage: true,
+      stageLength: 850,
+      resourceKey: 'giedi',
+      resourceIcon: '⬢',
+      resourceName: 'Harkonnen-Erz',
+      subtitle: '850 m Industrie-Bonuslevel • Dampfschlote & Flak • ⬢ Harkonnen-Erz',
       codexId: 'planet_giedi',
       accent: '#f87171',
       atmosphereColor: [239, 68, 68],
       sunStyle: 'eclipse',
       gravityMult: 1.05,
       dragMult: 0.95,
-      spiceMult: 1.30,
-      solariMult: 1.55,
+      spiceMult: 0,
+      solariMult: 1.45,
       biomes: [
         {
           at: 0,
@@ -835,15 +875,20 @@
       name: 'Salusa Secundus',
       shortName: 'Salusa',
       icon: '🔥',
-      subtitle: 'Sardaukar-Sturmwelt • +50 % Spice • +80 % Solari',
+      isBonusStage: true,
+      stageLength: 950,
+      resourceKey: 'salusa',
+      resourceIcon: '🜂',
+      resourceName: 'Imperiales Siegel',
+      subtitle: '950 m Feuerprobe • Lava-Thermik & Blitze • 🜂 Imperiale Siegel',
       codexId: 'planet_salusa',
       accent: '#fb923c',
       atmosphereColor: [251, 146, 60],
       sunStyle: 'crimson',
       gravityMult: 1.02,
       dragMult: 0.88,
-      spiceMult: 1.50,
-      solariMult: 1.80,
+      spiceMult: 0,
+      solariMult: 1.70,
       biomes: [
         {
           at: 0,
@@ -973,6 +1018,16 @@
       equippedSkin: 'classic',
       unlockedPlanets: ['arrakis'],
       selectedPlanet: 'arrakis',
+      resources: {
+        caladan: 0,
+        giedi: 0,
+        salusa: 0
+      },
+      stagesCleared: {
+        caladan: 0,
+        giedi: 0,
+        salusa: 0
+      },
       missions: generateMissions(3),
       completedMissions: 0,
       muted: false
@@ -1007,7 +1062,19 @@
         });
       }
       const unlockedPlanets = Array.from(planetSet);
-      const selectedPlanet = planetSet.has(parsed.selectedPlanet) ? parsed.selectedPlanet : 'arrakis';
+
+      const rawRes = parsed.resources || {};
+      const resources = {
+        caladan: Math.max(0, Math.floor(Number(rawRes.caladan) || 0)),
+        giedi: Math.max(0, Math.floor(Number(rawRes.giedi) || 0)),
+        salusa: Math.max(0, Math.floor(Number(rawRes.salusa) || 0))
+      };
+      const rawCleared = parsed.stagesCleared || {};
+      const stagesCleared = {
+        caladan: Math.max(0, Math.floor(Number(rawCleared.caladan) || 0)),
+        giedi: Math.max(0, Math.floor(Number(rawCleared.giedi) || 0)),
+        salusa: Math.max(0, Math.floor(Number(rawCleared.salusa) || 0))
+      };
 
       const validMissionIds = new Set(MISSION_TEMPLATES.map((m) => m.id));
       const missions = [];
@@ -1053,7 +1120,9 @@
         foilSkins,
         equippedSkin,
         unlockedPlanets,
-        selectedPlanet,
+        selectedPlanet: 'arrakis',
+        resources,
+        stagesCleared,
         missions,
         completedMissions: Math.max(0, Number(parsed.completedMissions) || 0),
         muted: Boolean(parsed.muted)

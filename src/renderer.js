@@ -118,8 +118,10 @@
       // 12. Particles & floating callouts
       game.particles.render(ctx);
 
-      // 13. The Coriolis Sandstorm Wall
-      this._drawStormWall(ctx, game.stormX, viewLeft, viewBottom, cam.y - (h * 0.7) / zoom, time);
+      // 13. The Coriolis Sandstorm Wall (Arrakis only — Bonus Worlds have no pursuing storm)
+      if (!game.inBonusStage) {
+        this._drawStormWall(ctx, game.stormX, viewLeft, viewBottom, cam.y - (h * 0.7) / zoom, time);
+      }
 
       ctx.restore();
 
@@ -144,13 +146,13 @@
         ctx.restore();
       }
 
-      // 14b. Orbital Heighliner Beacon when flying high and a Heighliner is ahead above view
-      if (altitudeMeters >= 60 && game.state === 'flying') {
+      // 14b. Orbital Heighliner Beacon when flying high on Arrakis and a Heighliner is ahead above view
+      if (altitudeMeters >= 150 && !game.inBonusStage && game.state === 'flying') {
         let bestH = null;
         const ents = game.entities.entities;
         for (let i = 0; i < ents.length; i++) {
           const e = ents[i];
-          if (e.type === 'heighliner' && !e.warped && e.x > game.player.x - 100 && e.x < game.player.x + 2600) {
+          if (e.type === 'heighliner' && !e.warped && e.x > game.player.x - 100 && e.x < game.player.x + 2800) {
             if (!bestH || e.x < bestH.x) bestH = e;
           }
         }
@@ -176,6 +178,46 @@
             ctx.textBaseline = 'middle';
             ctx.fillText('🌌 HIGHLINER ↑', hScreenX, by + 13);
             ctx.restore();
+          }
+        }
+      }
+
+      // 14c. Right-edge Return Portal beacon when approaching the end of a Bonus Stage
+      if (game.inBonusStage && game.state === 'flying') {
+        const ents = game.entities.entities;
+        let portal = null;
+        for (let i = 0; i < ents.length; i++) {
+          if (ents[i].type === 'return_portal' && !ents[i].triggered) {
+            portal = ents[i];
+            break;
+          }
+        }
+        if (portal) {
+          const distPx = portal.x - game.player.x;
+          if (distPx > 60 && distPx < 2200) {
+            const pScreenX = (portal.x - cam.x) * zoom + w * 0.5;
+            if (pScreenX > w - 40) {
+              const distM = Math.max(1, Math.round(distPx / window.TG.CONFIG.PIXELS_PER_METER));
+              const bx = w - 84;
+              const by = Math.max(66, Math.min(h - 90, h * 0.42));
+              ctx.save();
+              ctx.fillStyle = 'rgba(12, 22, 42, 0.88)';
+              ctx.strokeStyle = '#fde047';
+              ctx.lineWidth = 2;
+              ctx.shadowColor = '#22d3ee';
+              ctx.shadowBlur = 10;
+              ctx.beginPath();
+              ctx.roundRect(bx - 64, by - 14, 128, 28, 14);
+              ctx.fill();
+              ctx.stroke();
+              ctx.shadowBlur = 0;
+              ctx.fillStyle = '#fef08a';
+              ctx.font = '800 11.5px "Segoe UI", system-ui, sans-serif';
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillText(`🏜 PORTAL ${distM} m →`, bx, by);
+              ctx.restore();
+            }
           }
         }
       }
@@ -586,28 +628,127 @@
             ctx.stroke();
           }
           ctx.restore();
+        } else if (z.type === 'oil_slick') {
+          ctx.save();
+          ctx.beginPath();
+          for (let x = z.x1; x <= z.x2; x += 8) {
+            const y = terrain.getY(x) + 1;
+            if (x === z.x1) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          }
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 18;
+          ctx.lineCap = 'round';
+          ctx.stroke();
+
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.72)';
+          ctx.lineWidth = 7;
+          ctx.shadowColor = '#38bdf8';
+          ctx.shadowBlur = 10;
+          ctx.stroke();
+
+          ctx.strokeStyle = 'rgba(192, 132, 252, 0.85)';
+          ctx.lineWidth = 2.6;
+          ctx.stroke();
+
+          // Glossy sliding sheen streaks along oil ramp
+          ctx.shadowBlur = 0;
+          for (let gx = z.x1 + 24; gx < z.x2 - 22; gx += 44) {
+            const shift = ((time * 110 + gx) % Math.max(40, z.x2 - z.x1));
+            const sx = z.x1 + shift;
+            const sy = terrain.getY(sx) - 2;
+            ctx.strokeStyle = 'rgba(125, 211, 252, 0.78)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(sx, sy);
+            ctx.lineTo(sx + 16, terrain.getY(sx + 16) - 2);
+            ctx.stroke();
+          }
+          ctx.restore();
+        } else if (z.type === 'lava_fissure') {
+          ctx.save();
+          ctx.beginPath();
+          for (let x = z.x1; x <= z.x2; x += 8) {
+            const y = terrain.getY(x) + 1;
+            if (x === z.x1) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          }
+          ctx.strokeStyle = '#7c2d12';
+          ctx.lineWidth = 20;
+          ctx.lineCap = 'round';
+          ctx.stroke();
+
+          ctx.strokeStyle = '#ea580c';
+          ctx.lineWidth = 10;
+          ctx.shadowColor = '#f97316';
+          ctx.shadowBlur = 16;
+          ctx.stroke();
+
+          ctx.strokeStyle = '#fde047';
+          ctx.lineWidth = 3;
+          ctx.stroke();
+
+          // Rising glowing magma embers
+          ctx.shadowBlur = 8;
+          for (let gx = z.x1 + 18; gx < z.x2 - 16; gx += 28) {
+            const gy = terrain.getY(gx);
+            const lift = ((time * 38 + gx * 0.9) % 44);
+            const alpha = Math.sin((lift / 44) * Math.PI);
+            ctx.fillStyle = gx % 56 < 28 ? `rgba(253, 224, 71, ${alpha * 0.9})` : `rgba(251, 146, 60, ${alpha * 0.9})`;
+            ctx.beginPath();
+            ctx.arc(gx + Math.sin(time * 3 + gx) * 6, gy - 4 - lift, 2.8, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
         }
       }
 
-      // Subtle foreground sand ripple lines & desert pebbles for tactile richness
-      ctx.save();
-      ctx.strokeStyle = rgb(biome.sandDeep, 0.16);
-      ctx.lineWidth = 2;
-      const firstRip = Math.floor(startX / 120) * 120;
-      for (let rx = firstRip; rx <= endX; rx += 120) {
-        const ry = terrain.getY(rx) + 42 + ((Math.abs(rx * 13) % 45));
+      if (terrain.planetId === 'caladan') {
+        // Animated turquoise ocean whitecaps & deep wave shimmer
+        ctx.save();
         ctx.beginPath();
-        ctx.moveTo(rx, ry);
-        ctx.quadraticCurveTo(rx + 26, ry - 4, rx + 54, ry + 1);
+        for (let x = startX; x <= endX; x += 12) {
+          const y = terrain.getY(x) + Math.sin(time * 2.6 + x * 0.04) * 2.2;
+          if (x === startX) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.strokeStyle = 'rgba(186, 230, 253, 0.88)';
+        ctx.lineWidth = 5;
         ctx.stroke();
 
-        // Tiny sand pebble
-        ctx.fillStyle = rgb(biome.sandDeep, 0.3);
-        ctx.beginPath();
-        ctx.ellipse(rx + 74, terrain.getY(rx + 74) + 26, 4.5, 2.2, 0.2, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+        ctx.lineWidth = 2;
+        const firstWave = Math.floor(startX / 96) * 96;
+        for (let rx = firstWave; rx <= endX; rx += 96) {
+          const ry = terrain.getY(rx) + 28 + ((Math.abs(rx * 11) % 34));
+          const drift = Math.sin(time * 1.9 + rx * 0.02) * 14;
+          ctx.beginPath();
+          ctx.moveTo(rx + drift, ry);
+          ctx.quadraticCurveTo(rx + drift + 22, ry - 6, rx + drift + 44, ry + 1);
+          ctx.stroke();
+        }
+        ctx.restore();
+      } else {
+        // Subtle foreground sand/ash ripple lines & pebbles for tactile richness
+        ctx.save();
+        ctx.strokeStyle = rgb(biome.sandDeep, 0.16);
+        ctx.lineWidth = 2;
+        const firstRip = Math.floor(startX / 120) * 120;
+        for (let rx = firstRip; rx <= endX; rx += 120) {
+          const ry = terrain.getY(rx) + 42 + ((Math.abs(rx * 13) % 45));
+          ctx.beginPath();
+          ctx.moveTo(rx, ry);
+          ctx.quadraticCurveTo(rx + 26, ry - 4, rx + 54, ry + 1);
+          ctx.stroke();
+
+          // Tiny pebble
+          ctx.fillStyle = rgb(biome.sandDeep, 0.3);
+          ctx.beginPath();
+          ctx.ellipse(rx + 74, terrain.getY(rx + 74) + 26, 4.5, 2.2, 0.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
       }
-      ctx.restore();
     }
 
     _drawLaunchRamp(ctx, terrain, time) {
@@ -716,7 +857,12 @@
       const ents = game.entities.entities;
       for (let i = 0; i < ents.length; i++) {
         const e = ents[i];
-        const margin = e.type === 'sandworm' ? e.length * 0.75 + 220 : 280;
+        const margin =
+          e.type === 'sandworm'
+            ? e.length * 0.75 + 220
+            : e.type === 'heighliner' || e.type === 'return_portal' || e.type === 'harkonnen_frigate'
+              ? 360
+              : 280;
         if (e.x < viewLeft - margin || e.x > viewRight + margin) continue;
 
         if (layer === 'back') {
@@ -724,20 +870,404 @@
           else if (e.type === 'jetstream') this._drawJetstream(ctx, e, time);
           else if (e.type === 'geyser') this._drawGeyser(ctx, e, time);
           else if (e.type === 'sandworm') this._drawSandworm(ctx, e, time);
+          else if (e.type === 'waterspout') this._drawWaterspout(ctx, e, time);
+          else if (e.type === 'steam_vent') this._drawSteamVent(ctx, e, time);
+          else if (e.type === 'lava_thermal') this._drawLavaThermal(ctx, e, time);
+          else if (e.type === 'return_portal') this._drawReturnPortal(ctx, e, time);
         } else {
           if (e.type === 'thumper') this._drawThumper(ctx, e, time);
           else if (e.type === 'harvester' && !e.dead) this._drawHarvester(ctx, e, time);
           else if (e.type === 'wind_cell' && !e.dead) this._drawWindCell(ctx, e, time);
           else if (e.type === 'mine' && !e.dead) this._drawMine(ctx, e, time);
           else if (e.type === 'rock' && !e.dead) this._drawRock(ctx, e);
+          else if (e.type === 'reef' && !e.dead) this._drawReef(ctx, e, time);
           else if (e.type === 'drone' && !e.dead) this._drawDrone(ctx, e, time);
           else if (e.type === 'carryall') this._drawCarryall(ctx, e, time);
           else if (e.type === 'shield_pickup' && !e.dead) this._drawShieldPickup(ctx, e, time);
+          else if (e.type === 'planet_resource' && !e.dead) this._drawPlanetResource(ctx, e, time);
           else if (e.type === 'weather_sat' && !e.dead) this._drawWeatherSat(ctx, e, time);
+          else if (e.type === 'storm_cloud' && !e.dead) this._drawStormCloud(ctx, e, time);
           else if (e.type === 'bg_ship' && !e.dead) this._drawBeneGesseritShip(ctx, e, time);
+          else if (e.type === 'harkonnen_frigate' && !e.dead) this._drawHarkonnenFrigate(ctx, e, time);
+          else if (e.type === 'defense_sat' && !e.dead) this._drawDefenseSat(ctx, e, time);
           else if (e.type === 'heighliner' && !e.dead) this._drawHeighliner(ctx, e, time);
         }
       }
+    }
+
+    _drawStormCloud(ctx, e, time) {
+      ctx.save();
+      ctx.translate(e.x, e.y);
+
+      const hw = e.width * 0.5;
+      const hh = e.height * 0.5;
+
+      // Ambient storm aura
+      const aura = ctx.createRadialGradient(0, 0, 12, 0, 0, hw * 1.15);
+      aura.addColorStop(0, 'rgba(30, 41, 59, 0.72)');
+      aura.addColorStop(0.65, 'rgba(245, 158, 11, 0.16)');
+      aura.addColorStop(1, 'rgba(15, 23, 42, 0)');
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, hw * 1.18, hh * 1.35, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Layered dark indigo thunderhead lobes
+      const lobes = [
+        [-hw * 0.52, 6, 36],
+        [-hw * 0.22, -10, 44],
+        [hw * 0.12, -14, 46],
+        [hw * 0.48, 4, 34],
+        [0, 12, 38]
+      ];
+      ctx.fillStyle = '#1e293b';
+      for (let i = 0; i < lobes.length; i++) {
+        ctx.beginPath();
+        ctx.arc(lobes[i][0], lobes[i][1], lobes[i][2], 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = '#334155';
+      for (let i = 0; i < lobes.length - 1; i++) {
+        ctx.beginPath();
+        ctx.arc(lobes[i][0], lobes[i][1] - 6, lobes[i][2] * 0.72, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Flashing amber-yellow lightning arcs across belly
+      const flash = Math.sin(time * 9 + e.phase * 3);
+      if (flash > -0.15) {
+        ctx.strokeStyle = flash > 0.55 ? '#fef08a' : '#f59e0b';
+        ctx.shadowColor = '#f59e0b';
+        ctx.shadowBlur = 14;
+        ctx.lineWidth = flash > 0.55 ? 3.2 : 2.1;
+        for (let b = -1; b <= 1; b++) {
+          const bx = b * 36 + Math.sin(time * 12 + b) * 6;
+          ctx.beginPath();
+          ctx.moveTo(bx, hh * 0.25);
+          ctx.lineTo(bx - 10, hh * 0.65);
+          ctx.lineTo(bx + 8, hh * 0.92);
+          ctx.lineTo(bx - 6, hh * 1.42);
+          ctx.stroke();
+        }
+        ctx.shadowBlur = 0;
+      }
+
+      ctx.restore();
+    }
+
+    _drawHarkonnenFrigate(ctx, e, time) {
+      ctx.save();
+      ctx.translate(e.x, e.y);
+
+      const hw = e.width * 0.5;
+      const hh = e.height * 0.5;
+
+      // Engine thruster plumes on right (flying left)
+      const flare = 0.8 + Math.sin(time * 18 + e.phase) * 0.25;
+      ctx.fillStyle = 'rgba(239, 68, 68, 0.78)';
+      ctx.beginPath();
+      ctx.moveTo(hw - 12, -10);
+      ctx.lineTo(hw + 34 * flare, 0);
+      ctx.lineTo(hw - 12, 10);
+      ctx.closePath();
+      ctx.fill();
+
+      // Heavy angular charcoal armored hull
+      ctx.fillStyle = '#18181b';
+      ctx.strokeStyle = '#ef4444';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(-hw, 6);
+      ctx.lineTo(-hw + 32, -hh + 14);
+      ctx.lineTo(hw - 26, -hh + 14);
+      ctx.lineTo(hw, -10);
+      ctx.lineTo(hw - 16, hh - 8);
+      ctx.lineTo(-hw + 24, hh - 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Top safe bounce deck highlight (clear amber-gold visual affordance!)
+      ctx.strokeStyle = '#fbbf24';
+      ctx.shadowColor = '#f59e0b';
+      ctx.shadowBlur = 10;
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(-hw + 34, -hh + 12);
+      ctx.lineTo(hw - 28, -hh + 12);
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      // Underside crimson danger turrets & glow ports
+      ctx.fillStyle = '#dc2626';
+      ctx.shadowColor = '#ef4444';
+      ctx.shadowBlur = 10;
+      for (let tx = -hw + 48; tx <= hw - 44; tx += 44) {
+        ctx.beginPath();
+        ctx.arc(tx, hh - 10, 5.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.shadowBlur = 0;
+
+      // Tiny cockpit slit + Harkonnen crimson chevron
+      ctx.fillStyle = '#fca5a5';
+      ctx.fillRect(-hw + 26, -6, 22, 6);
+      ctx.fillStyle = '#7f1d1d';
+      ctx.fillRect(-10, -10, 48, 18);
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath();
+      ctx.moveTo(6, -6);
+      ctx.lineTo(22, -1);
+      ctx.lineTo(6, 4);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    _drawDefenseSat(ctx, e, time) {
+      ctx.save();
+      ctx.translate(e.x, e.y);
+
+      // Sweeping crimson EMP warning pulse
+      const pulse = (time * 1.9 + e.phase) % 1;
+      ctx.strokeStyle = `rgba(248, 113, 113, ${(1 - pulse) * 0.7})`;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.arc(0, 0, 26 + pulse * 50, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Rotating dark-steel blades
+      ctx.save();
+      ctx.rotate(time * 1.2 + e.phase);
+      ctx.fillStyle = '#1f2937';
+      ctx.strokeStyle = '#f87171';
+      ctx.lineWidth = 1.8;
+      for (let i = 0; i < 4; i++) {
+        ctx.rotate(Math.PI * 0.5);
+        ctx.beginPath();
+        ctx.moveTo(-6, -18);
+        ctx.lineTo(0, -44);
+        ctx.lineTo(6, -18);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Armored core + glaring crimson laser eye
+      ctx.fillStyle = '#111827';
+      ctx.strokeStyle = '#ef4444';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, 20, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#ef4444';
+      ctx.shadowColor = '#ef4444';
+      ctx.shadowBlur = 16;
+      ctx.beginPath();
+      ctx.arc(0, 0, 8.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fecaca';
+      ctx.beginPath();
+      ctx.arc(-2, -2, 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      ctx.restore();
+    }
+
+    _drawPlanetResource(ctx, e, time) {
+      const pid = e.planetId || 'caladan';
+      const color = pid === 'caladan' ? '#38bdf8' : pid === 'giedi_prime' ? '#f87171' : '#fbbf24';
+      const glow = pid === 'caladan' ? '#0ea5e9' : pid === 'giedi_prime' ? '#dc2626' : '#f97316';
+      ctx.save();
+      ctx.translate(e.x, e.y);
+
+      const pulse = 0.88 + Math.sin(time * 5 + e.phase) * 0.14;
+      const rad = ctx.createRadialGradient(0, 0, 4, 0, 0, 34 * pulse);
+      rad.addColorStop(0, `${color}aa`);
+      rad.addColorStop(1, `${color}00`);
+      ctx.fillStyle = rad;
+      ctx.beginPath();
+      ctx.arc(0, 0, 34 * pulse, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.shadowColor = glow;
+      ctx.shadowBlur = 14;
+      ctx.fillStyle = color;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+
+      if (pid === 'caladan') {
+        // Luminous Water-Crystal droplet
+        ctx.beginPath();
+        ctx.moveTo(0, -18);
+        ctx.quadraticCurveTo(15, 0, 0, 18);
+        ctx.quadraticCurveTo(-15, 0, 0, -18);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      } else if (pid === 'giedi_prime') {
+        // Obsidian-Crimson Harkonnen Ore hex
+        ctx.fillStyle = '#18181b';
+        ctx.strokeStyle = '#f87171';
+        ctx.beginPath();
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2 + time * 1.4;
+          const x = Math.cos(a) * 15;
+          const y = Math.sin(a) * 15;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#f87171';
+        ctx.beginPath();
+        ctx.arc(0, 0, 5.5, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        // Molten Imperial Seal triangle-diamond
+        ctx.beginPath();
+        ctx.moveTo(0, -18);
+        ctx.lineTo(15, 0);
+        ctx.lineTo(0, 18);
+        ctx.lineTo(-15, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath();
+        ctx.arc(0, 0, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.shadowBlur = 0;
+      ctx.restore();
+    }
+
+    _drawUpdraftColumn(ctx, e, time, colorTop, colorBase, label) {
+      ctx.save();
+      const hw = e.width * 0.5;
+      const grad = ctx.createLinearGradient(e.x, e.y, e.x, e.y - e.height);
+      grad.addColorStop(0, colorBase);
+      grad.addColorStop(0.55, colorTop);
+      grad.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(e.x - hw, e.y - e.height, e.width, e.height);
+
+      // Rising ribbons
+      ctx.strokeStyle = label;
+      ctx.lineWidth = 3;
+      for (let i = 0; i < 4; i++) {
+        const lift = ((time * 280 + i * (e.height * 0.25)) % e.height);
+        const y = e.y - lift;
+        const alpha = Math.sin((lift / e.height) * Math.PI);
+        const wave = Math.sin(time * 5 + i * 1.7 + lift * 0.02) * (hw * 0.45);
+        ctx.globalAlpha = Math.max(0.1, alpha * 0.75);
+        ctx.beginPath();
+        ctx.moveTo(e.x + wave - 12, y + 18);
+        ctx.lineTo(e.x - wave * 0.6, y - 22);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+      ctx.restore();
+    }
+
+    _drawWaterspout(ctx, e, time) {
+      this._drawUpdraftColumn(ctx, e, time, 'rgba(56, 189, 248, 0.26)', 'rgba(186, 230, 253, 0.55)', 'rgba(224, 242, 254, 0.9)');
+    }
+
+    _drawSteamVent(ctx, e, time) {
+      this._drawUpdraftColumn(ctx, e, time, 'rgba(148, 163, 184, 0.24)', 'rgba(226, 232, 240, 0.52)', 'rgba(241, 245, 249, 0.85)');
+    }
+
+    _drawLavaThermal(ctx, e, time) {
+      this._drawUpdraftColumn(ctx, e, time, 'rgba(249, 115, 22, 0.28)', 'rgba(253, 224, 71, 0.56)', 'rgba(254, 240, 138, 0.9)');
+    }
+
+    _drawReef(ctx, e, time) {
+      ctx.save();
+      ctx.translate(e.x, e.y);
+      const hw = e.width * 0.5;
+      // Jagged coastal reef crag
+      ctx.fillStyle = '#1e293b';
+      ctx.strokeStyle = '#64748b';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-hw, 8);
+      ctx.lineTo(-hw * 0.65, -e.height * 0.68);
+      ctx.lineTo(-hw * 0.15, -e.height);
+      ctx.lineTo(hw * 0.35, -e.height * 0.72);
+      ctx.lineTo(hw * 0.8, -e.height * 0.32);
+      ctx.lineTo(hw, 8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // White foam collar where waves slap the reef
+      const foam = 0.75 + Math.sin(time * 4 + e.x * 0.03) * 0.25;
+      ctx.strokeStyle = `rgba(186, 230, 253, ${foam})`;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(-hw - 8, 2);
+      ctx.quadraticCurveTo(0, -8 * foam, hw + 8, 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    _drawReturnPortal(ctx, e, time) {
+      ctx.save();
+      ctx.translate(e.x, e.y);
+
+      const hw = e.width * 0.42;
+      const hh = e.height * 0.5;
+
+      // Swirling golden-cyan Spacefold vortex column
+      const vortex = ctx.createRadialGradient(0, 0, 18, 0, 0, hh * 0.95);
+      vortex.addColorStop(0, 'rgba(254, 240, 138, 0.92)');
+      vortex.addColorStop(0.32, 'rgba(34, 211, 238, 0.72)');
+      vortex.addColorStop(0.68, 'rgba(139, 92, 246, 0.36)');
+      vortex.addColorStop(1, 'rgba(15, 23, 42, 0)');
+      ctx.fillStyle = vortex;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, hw * 1.1, hh * 1.05, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Guild metallic ring gate frame
+      ctx.strokeStyle = '#67e8f9';
+      ctx.shadowColor = '#22d3ee';
+      ctx.shadowBlur = 22;
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, hw * 0.62, hh * 0.92, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#fef08a';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, hw * 0.46, hh * 0.76, Math.sin(time * 2) * 0.04, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      // Crisp beacon label overhead
+      ctx.fillStyle = 'rgba(12, 22, 42, 0.88)';
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(-108, -hh - 48, 216, 34, 17);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#fef08a';
+      ctx.font = '800 14px "Segoe UI", system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('🏜 RÜCKKEHR NACH ARRAKIS', 0, -hh - 31);
+
+      ctx.restore();
     }
 
     _drawWeatherSat(ctx, e, time) {
@@ -1050,24 +1580,34 @@
       }
 
       // Centered crisp Spacefold typography
+      const returning = game.warpMode === 'to_arrakis';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillStyle = '#67e8f9';
+      ctx.fillStyle = returning ? '#fde047' : '#67e8f9';
       ctx.font = '800 13px "Segoe UI", system-ui, sans-serif';
-      ctx.fillText('RAUMFALTUNG AKTIV', cx, cy - 28);
+      ctx.fillText(returning ? 'BONUS-LEVEL GEMEISTERT!' : 'RAUMFALTUNG — BONUS-LEVEL', cx, cy - 28);
 
       ctx.fillStyle = '#fef08a';
-      ctx.shadowColor = '#22d3ee';
+      ctx.shadowColor = returning ? '#f59e0b' : '#22d3ee';
       ctx.shadowBlur = 22;
-      const label = target ? `${target.icon} ZIEL: ${target.name.toUpperCase()}` : 'ZIEL: NEUE WELT';
-      ctx.font = `900 ${Math.min(40, Math.max(24, Math.round(w * 0.042)))}px "Segoe UI", system-ui, sans-serif`;
+      const label = returning
+        ? '🏜 RÜCKKEHR NACH ARRAKIS'
+        : target
+          ? `${target.icon} ${target.name.toUpperCase()} (${target.stageLength || 750} m)`
+          : 'BONUS-WELT';
+      ctx.font = `900 ${Math.min(38, Math.max(22, Math.round(w * 0.04)))}px "Segoe UI", system-ui, sans-serif`;
       ctx.fillText(label, cx, cy + 12);
       ctx.shadowBlur = 0;
 
-      if (target && target.subtitle) {
+      const sub = returning
+        ? game.bonusStageRewardSummary || 'Volle Flügel & Schild aufgefüllt!'
+        : target && target.subtitle
+          ? target.subtitle
+          : '';
+      if (sub) {
         ctx.fillStyle = '#e2e8f0';
         ctx.font = '700 14px "Segoe UI", system-ui, sans-serif';
-        ctx.fillText(target.subtitle, cx, cy + 48);
+        ctx.fillText(sub, cx, cy + 48);
       }
 
       ctx.restore();
