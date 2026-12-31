@@ -286,7 +286,13 @@
 
     playPackOpen(rarity = 'common') {
       this._noiseBurst(0.32, 360, 0.9, 0.22, 'bandpass', 2400);
-      if (rarity === 'legendary') {
+      if (rarity === 'mythic') {
+        const notes = [261.63, 329.63, 392.0, 523.25, 659.25, 783.99, 1046.5, 1318.5];
+        notes.forEach((n, i) => {
+          this._tone('triangle', n, n * 1.012, 0.85, 0.14, i * 0.055);
+          this._tone('sine', n * 2, n * 2, 0.45, 0.05, i * 0.055 + 0.03);
+        });
+      } else if (rarity === 'legendary') {
         const notes = [293.66, 440, 587.33, 739.99, 880, 1174.66];
         notes.forEach((n, i) => {
           this._tone('triangle', n, n * 1.008, 0.65, 0.13, i * 0.065);

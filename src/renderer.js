@@ -2561,6 +2561,119 @@
       }
     }
 
+    static drawCardArt(canvas, card, isFoil = false, locked = false) {
+      if (!canvas || !card) return;
+      const w = 220;
+      const h = 132;
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+
+      const stops = Array.isArray(card.bgStops) ? card.bgStops : ['#1e293b', '#0f172a'];
+      const accent = card.accent || '#fde047';
+
+      // Rich themed gradient backdrop
+      const bg = ctx.createLinearGradient(0, 0, w, h);
+      if (locked) {
+        bg.addColorStop(0, '#141114');
+        bg.addColorStop(1, '#201916');
+      } else {
+        bg.addColorStop(0, stops[0]);
+        bg.addColorStop(1, stops[1]);
+      }
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, w, h);
+
+      // Subtle starfield / spice motes
+      if (!locked) {
+        ctx.fillStyle = 'rgba(255, 250, 235, 0.38)';
+        for (let i = 0; i < 14; i++) {
+          const sx = ((i * 53 + card.name.length * 17) % (w - 16)) + 8;
+          const sy = ((i * 29 + card.name.charCodeAt(0) * 7) % (h * 0.65)) + 6;
+          ctx.beginPath();
+          ctx.arc(sx, sy, i % 3 === 0 ? 1.8 : 1.1, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // Stylized concentric geometric Dune seal & halo
+      const cx = w * 0.5;
+      const cy = h * 0.48;
+      const glow = ctx.createRadialGradient(cx, cy, 8, cx, cy, 62);
+      glow.addColorStop(0, locked ? 'rgba(255,255,255,0.06)' : `${accent}66`);
+      glow.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, w, h);
+
+      ctx.save();
+      ctx.strokeStyle = locked ? 'rgba(255,255,255,0.12)' : `${accent}99`;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 40, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.setLineDash([5, 5]);
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 48, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+
+      // Horizon dune silhouette at bottom
+      ctx.fillStyle = locked ? 'rgba(0,0,0,0.45)' : 'rgba(10, 6, 4, 0.36)';
+      ctx.beginPath();
+      ctx.moveTo(0, h);
+      ctx.lineTo(0, h * 0.78);
+      ctx.quadraticCurveTo(w * 0.28, h * 0.66, w * 0.58, h * 0.80);
+      ctx.quadraticCurveTo(w * 0.84, h * 0.90, w, h * 0.72);
+      ctx.lineTo(w, h);
+      ctx.closePath();
+      ctx.fill();
+
+      // Metallic corner filigree
+      ctx.strokeStyle = locked ? 'rgba(255,255,255,0.14)' : `${accent}bb`;
+      ctx.lineWidth = 2;
+      const m = 8;
+      const len = 14;
+      const corners = [
+        [m, m, 1, 1],
+        [w - m, m, -1, 1],
+        [m, h - m, 1, -1],
+        [w - m, h - m, -1, -1]
+      ];
+      corners.forEach(([x, y, dx, dy]) => {
+        ctx.beginPath();
+        ctx.moveTo(x, y + dy * len);
+        ctx.lineTo(x, y);
+        ctx.lineTo(x + dx * len, y);
+        ctx.stroke();
+      });
+
+      // Center emblem icon
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      if (locked) {
+        ctx.fillStyle = 'rgba(246, 227, 197, 0.55)';
+        ctx.font = '900 40px "Segoe UI", system-ui, sans-serif';
+        ctx.fillText('?', cx, cy);
+      } else {
+        ctx.font = '50px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
+        ctx.shadowColor = accent;
+        ctx.shadowBlur = isFoil ? 18 : 10;
+        ctx.fillText(card.icon || '✦', cx, cy + 2);
+        ctx.shadowBlur = 0;
+
+        if (isFoil) {
+          ctx.fillStyle = 'rgba(254, 240, 138, 0.95)';
+          ctx.font = '900 11px "Segoe UI", system-ui, sans-serif';
+          ctx.fillText('✦', w - 20, 20);
+          ctx.fillText('✦', 20, h - 18);
+        }
+      }
+    }
+
     _drawAimGauge(ctx, game, time) {
       const p = game.player;
       const rad = (game.aimAngleDeg * Math.PI) / 180;

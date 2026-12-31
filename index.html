@@ -12,7 +12,7 @@
   <link rel="icon" type="image/svg+xml" href="assets/icon.svg" />
   <link rel="icon" href="favicon.ico" sizes="any" />
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
-  <link rel="stylesheet" href="styles.css?v=6" />
+  <link rel="stylesheet" href="styles.css?v=7" />
 </head>
 <body>
   <div id="app">
@@ -141,7 +141,7 @@
           <button id="btn-open-hangar" class="btn btn-secondary" type="button">
             <span>🃏 Packs &amp; Skins</span>
             <span id="badge-pack-avail" class="btn-badge hidden">!</span>
-            <span id="skin-counter" class="btn-meta btn-meta-solari">1/8</span>
+            <span id="skin-counter" class="btn-meta btn-meta-solari">1/12</span>
           </button>
           <button id="btn-open-workshop" class="btn btn-secondary" type="button">
             <span>⚙ Werkstatt</span>
@@ -248,7 +248,7 @@
       </div>
     </section>
 
-    <!-- Hangar Modal (Card Packs, Skin Album & Missions) -->
+    <!-- Hangar Modal (Card Packs, Dune Card Collection, Skin Album & Missions) -->
     <section id="hangar-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="hangar-heading">
       <div class="modal-card hangar-card">
         <div class="modal-header">
@@ -256,12 +256,16 @@
             <div class="modal-eyebrow">IMPERIALER HANGAR</div>
             <h2 id="hangar-heading">Packs &amp; Skins</h2>
           </div>
-          <div class="wallet-pill wallet-pill-solari">Solari: <strong id="hangar-wallet">◉ 60</strong></div>
+          <div class="hangar-wallet-group">
+            <div class="wallet-pill wallet-pill-solari">Solari: <strong id="hangar-wallet">◉ 60</strong></div>
+            <div id="hangar-res-bar" class="hangar-res-bar" aria-label="Planeten-Ressourcen"></div>
+          </div>
         </div>
 
         <nav class="hangar-tabs" aria-label="Hangar-Bereiche">
           <button class="hangar-tab active" type="button" data-tab="packs">🃏 Packs</button>
-          <button class="hangar-tab" type="button" data-tab="skins">✈ Skins (<span id="hangar-skin-count">1/8</span>)</button>
+          <button class="hangar-tab" type="button" data-tab="collection">📖 Sammlung (<span id="hangar-card-count">0/24</span>)</button>
+          <button class="hangar-tab" type="button" data-tab="skins">✈ Skins (<span id="hangar-skin-count">1/12</span>)</button>
           <button class="hangar-tab" type="button" data-tab="missions">🎯 Missionen</button>
         </nav>
 
@@ -269,8 +273,11 @@
           <!-- Packs Tab -->
           <div id="hangar-tab-packs" class="hangar-pane">
             <div id="packs-view">
-              <p class="modal-lead">Öffne Karten-Packs mit <strong>Solari (◉)</strong> für neue Ornithopter-Skins! Duplikate schalten glänzende <strong>★ FOIL</strong>-Varianten frei und erstatten Solari.</p>
-              <div id="packs-grid" class="packs-grid"></div>
+              <p class="modal-lead">Sammle <strong>Dune-Figuren, Wesen &amp; Artefakte</strong> in 6 Sets, um exklusive Skins (+40 ◉) freizuschalten — oder ziehe seltene, legendäre &amp; <strong>mythische Direkt-Drop-Skins</strong> direkt aus Packs!</p>
+              <h3 class="packs-section-title">◉ Solari-Packs</h3>
+              <div id="solari-packs-grid" class="packs-grid"></div>
+              <h3 class="packs-section-title packs-section-planet">🌌 Planeten-Ressourcen-Packs (aus Bonuswelten)</h3>
+              <div id="planet-packs-grid" class="packs-grid"></div>
             </div>
 
             <div id="pack-reveal-stage" class="pack-reveal-stage hidden">
@@ -279,6 +286,7 @@
                 <p id="reveal-sub" class="reveal-sub">Tippe auf eine Karte, um sie sofort umzudrehen.</p>
               </div>
               <div id="reveal-cards-row" class="reveal-cards-row"></div>
+              <div id="reveal-set-unlock" class="reveal-set-unlock hidden"></div>
               <div id="reveal-summary" class="reveal-summary hidden"></div>
               <div class="reveal-actions">
                 <button id="btn-reveal-back" class="btn btn-secondary" type="button">← Zurück zu Packs</button>
@@ -287,9 +295,15 @@
             </div>
           </div>
 
+          <!-- Collection Tab (6 Dune Sets / 24 Cards) -->
+          <div id="hangar-tab-collection" class="hangar-pane hidden">
+            <p class="modal-lead">Vervollständige alle <strong>4 Karten eines Sets</strong>, um den dazugehörigen Ornithopter-Skin &amp; <strong>+40 ◉ Solari</strong> freizuschalten. Alle 4 in <strong>★ FOIL</strong> schalten auch den Foil-Skin frei!</p>
+            <div id="collection-sets" class="collection-sets"></div>
+          </div>
+
           <!-- Skins Tab -->
           <div id="hangar-tab-skins" class="hangar-pane hidden">
-            <p class="modal-lead">Wähle deinen ausgerüsteten Thopter-Skin — Farben, Schwingen, Triebwerk und Flugspur ändern sich sofort im Spiel.</p>
+            <p class="modal-lead">12 spielbare Ornithopter-Skins: Set-Belohnungen aus der Sammlung sowie seltene, legendäre &amp; <strong>mythische Direkt-Drop-Skins</strong> aus Packs.</p>
             <div id="skins-grid" class="skins-grid"></div>
           </div>
 
@@ -299,7 +313,7 @@
             <div id="missions-list" class="missions-list"></div>
             <div class="solari-tips">
               <strong>So verdienst du zusätzlich Solari (◉):</strong>
-              <span>250m-Meilensteine (+10) • Sandwurm (+15 / Kolossal +40) • Harvester-Bounce (+12) • Wettersatellit (+12) • Fregatten-Katapult (+18) • Bene Gesserit (+20) • Highliner-Warp (+50) • Bonus-Level-Abschluss (+40/+65) • Sturzflug (+5)</span>
+              <span>250m-Meilensteine (+10) • Sandwurm (+15 / Kolossal +40) • Harvester-Bounce (+12) • Wettersatellit (+12) • Fregatten-Katapult (+18) • Bene Gesserit (+20) • Highliner-Warp (+50) • Bonus-Level-Abschluss (+40/+65) • Set-Abschluss (+40)</span>
             </div>
           </div>
         </div>
@@ -352,13 +366,13 @@
     </section>
   </div>
 
-  <script src="src/config.js?v=6"></script>
-  <script src="src/audio.js?v=6"></script>
-  <script src="src/terrain.js?v=6"></script>
-  <script src="src/particles.js?v=6"></script>
-  <script src="src/entities.js?v=6"></script>
-  <script src="src/renderer.js?v=6"></script>
-  <script src="src/game.js?v=6"></script>
-  <script src="src/main.js?v=6"></script>
+  <script src="src/config.js?v=7"></script>
+  <script src="src/audio.js?v=7"></script>
+  <script src="src/terrain.js?v=7"></script>
+  <script src="src/particles.js?v=7"></script>
+  <script src="src/entities.js?v=7"></script>
+  <script src="src/renderer.js?v=7"></script>
+  <script src="src/game.js?v=7"></script>
+  <script src="src/main.js?v=7"></script>
 </body>
 </html>

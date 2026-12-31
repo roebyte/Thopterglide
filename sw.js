@@ -1,23 +1,23 @@
-const CACHE_NAME = 'thopter-glide-v6';
+const CACHE_NAME = 'thopter-glide-v7';
 
 const CORE_ASSETS = [
   './',
   './index.html',
-  './styles.css?v=6',
+  './styles.css?v=7',
   './manifest.webmanifest',
   './favicon.ico',
   './assets/icon.svg',
   './assets/icon-192.png',
   './assets/icon-512.png',
   './assets/apple-touch-icon.png',
-  './src/config.js?v=6',
-  './src/audio.js?v=6',
-  './src/terrain.js?v=6',
-  './src/particles.js?v=6',
-  './src/entities.js?v=6',
-  './src/renderer.js?v=6',
-  './src/game.js?v=6',
-  './src/main.js?v=6'
+  './src/config.js?v=7',
+  './src/audio.js?v=7',
+  './src/terrain.js?v=7',
+  './src/particles.js?v=7',
+  './src/entities.js?v=7',
+  './src/renderer.js?v=7',
+  './src/game.js?v=7',
+  './src/main.js?v=7'
 ];
 
 self.addEventListener('install', (event) => {
