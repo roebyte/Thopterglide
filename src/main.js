@@ -920,18 +920,27 @@
     elBuffCarryall.classList.toggle('hidden', game.state !== 'carryall_swing');
     elBuffSpecial.classList.toggle('hidden', !game.inSpecialZone || game.inBonusStage || isPreFlight || game.state === 'summary' || game.state === 'warp');
     if (elBuffAltitude) {
-      const showAlt = game.state === 'flying' && !game.inBonusStage && (game.altitudeMeters || 0) >= 75;
+      const alt = game.altitudeMeters || 0;
+      const showAlt = game.state === 'flying' && !game.inBonusStage && alt >= 80;
       elBuffAltitude.classList.toggle('hidden', !showAlt);
       if (showAlt) {
-        const isOrbit = game.altitudeMeters >= 245;
-        const isUpper = !isOrbit && game.altitudeMeters >= 155;
-        elBuffAltitude.classList.toggle('is-orbit', isOrbit);
-        elBuffAltitude.classList.toggle('is-upper', isUpper);
-        elBuffAltitude.textContent = isOrbit
-          ? `✦ ORBIT • ${game.altitudeMeters} m`
-          : isUpper
-            ? `👁 OBERE STRATOSPHÄRE • ${game.altitudeMeters} m`
-            : `🌌 STRATOSPHÄRE • ${game.altitudeMeters} m`;
+        const isSpacefold = alt >= 480;
+        const isHighOrbit = !isSpacefold && alt >= 380;
+        const isLowOrbit = !isSpacefold && !isHighOrbit && alt >= 270;
+        const isMeso = !isSpacefold && !isHighOrbit && !isLowOrbit && alt >= 170;
+        elBuffAltitude.classList.toggle('is-orbit', isSpacefold);
+        elBuffAltitude.classList.toggle('is-high-orbit', isHighOrbit);
+        elBuffAltitude.classList.toggle('is-low-orbit', isLowOrbit);
+        elBuffAltitude.classList.toggle('is-upper', isMeso);
+        elBuffAltitude.textContent = isSpacefold
+          ? `✦ RAUMFALTUNGS-GÜRTEL • ${alt} m`
+          : isHighOrbit
+            ? `🌙 HOHER ORBIT • ${alt} m`
+            : isLowOrbit
+              ? `🛰 NIEDERER ORBIT • ${alt} m`
+              : isMeso
+                ? `⚔ MESOSPHÄRE • ${alt} m`
+                : `🌌 STRATOSPHÄRE • ${alt} m`;
       }
     }
     elBuffDive.classList.toggle('hidden', !(game.isDiving && game.state === 'flying'));
@@ -998,6 +1007,7 @@
         harvester: 'AM SPICE-HARVESTER ZERSCHELLT',
         drone: 'VON HARKONNEN-DROHNE ABGESCHOSSEN',
         frigate: '💥 VON EINER HARKONNEN-FREGATTE ZERSTÖRT!',
+        sardaukar: '💥 VOM SARDAUKAR-KREUZER ZERSTÖRT!',
         ocean: '🌊 IM OZEAN VON CALADAN VERSUNKEN!',
         reef: '💥 AN EINEM RIFF ZERSCHELLT!',
         lava: '🔥 IN EINER LAVA-SPALTE AUF SALUSA VERGLÜHT!',

@@ -306,7 +306,15 @@
       category: 'boost',
       icon: '🛰',
       color: '#38bdf8',
-      shortDesc: 'Versteckter Aufklärungssatellit in der Stratosphäre. Schleudert dich per Impuls-Strahl Richtung obere Stratosphäre!'
+      shortDesc: 'Versteckter Aufklärungssatellit in der Stratosphäre. Schleudert dich per Impuls-Strahl Richtung Mesosphäre!'
+    },
+    {
+      id: 'spice_balloon',
+      name: 'CHOAM-Gewürzballon',
+      category: 'boost',
+      icon: '🎈',
+      color: '#fbbf24',
+      shortDesc: 'Stratosphären-Sammlerballon über den Stürmen: sanfter Aufwärts-Schub, +8 ✦ Spice & +8 ◉ Solari!'
     },
     {
       id: 'bg_ship',
@@ -314,7 +322,39 @@
       category: 'special',
       icon: '👁',
       color: '#c084fc',
-      shortDesc: 'Schweigender Monolith der Schwesternschaft. Sein Suspensor-Feld verleiht dir Spice-Trance und gewaltigen Orbit-Schub!'
+      shortDesc: 'Schweigender Monolith der Schwesternschaft in der Mesosphäre. Verleiht Spice-Trance und gewaltigen Orbit-Schub!'
+    },
+    {
+      id: 'sardaukar_drop',
+      name: 'Sardaukar-Kreuzer',
+      category: 'hazard',
+      icon: '⚔',
+      color: '#f8fafc',
+      shortDesc: 'Imperiales Angriffsschiff in Mesosphäre & Hohem Orbit! Seitlich/unten tödlich — von OBEN gewaltiger Katapult-Abpraller (+22 ◉)!'
+    },
+    {
+      id: 'choam_freighter',
+      name: 'CHOAM-Erzfrachter',
+      category: 'boost',
+      icon: '🚢',
+      color: '#eab308',
+      shortDesc: 'Massiver Melange-Frachter im Niederen Orbit! Sein Windschatten-Ring katapultiert dich hoch (+15 ✦, +18 ◉, +50 % Dynamo).'
+    },
+    {
+      id: 'orbital_debris',
+      name: 'Orbital-Trümmer',
+      category: 'hazard',
+      icon: '☄',
+      color: '#94a3b8',
+      shortDesc: 'Rotierende Wrackteile im Orbit — bremsen dich ab und stoßen dich abwärts (Holtzman-Schild zerschmettert sie!).'
+    },
+    {
+      id: 'fold_rift',
+      name: 'Raumfaltungs-Riss',
+      category: 'special',
+      icon: '🔮',
+      color: '#22d3ee',
+      shortDesc: 'Schimmernde Holtzman-Spur eines Gilden-Navigators im Hohen Orbit! Schleudert dich mit Spice-Trance in den Raumfaltungs-Gürtel (+25 ◉).'
     },
     {
       id: 'heighliner',
@@ -322,7 +362,7 @@
       category: 'special',
       icon: '🌌',
       color: '#22d3ee',
-      shortDesc: 'Gigantisches Raumschiff im tiefen Orbit (~260+ m). Flieg in sein Portal für ein begrenztes Bonus-Level auf fremden Welten!'
+      shortDesc: 'Seltenes Giganten-Raumschiff im tiefen Raumfaltungs-Gürtel (~485+ m). Flieg in sein Portal für ein begrenztes Bonus-Level!'
     },
     {
       id: 'planet_caladan',
@@ -954,6 +994,7 @@
     { id: 'spice_40', label: '40 Spice in einem Flug sammeln', shortLabel: '40 Spice', icon: '✦', stat: 'spiceRun', target: 40, reward: 45, unit: '' },
     { id: 'combo_5', label: 'Kombo x5 erreichen', shortLabel: 'Kombo x5', icon: '🔥', stat: 'bestCombo', target: 5, reward: 50, unit: '' },
     { id: 'alt_120', label: 'Stratosphäre meistern (120 m Höhe)', shortLabel: '120 m Höhe', icon: '🛰', stat: 'maxAltitude', target: 120, reward: 75, unit: 'm' },
+    { id: 'alt_320', label: 'Niederen Orbit erreichen (320 m Höhe)', shortLabel: '320 m Höhe', icon: '🛰', stat: 'maxAltitude', target: 320, reward: 110, unit: 'm' },
     { id: 'strat_hit', label: '1× Satellit oder Bene-Gesserit-Schiff', shortLabel: '1× Orbit-Objekt', icon: '👁', stat: 'orbitalHits', target: 1, reward: 75, unit: '' },
     { id: 'warp_1', label: '1× Highliner-Planetenwarp', shortLabel: '1× Warp', icon: '🌌', stat: 'warps', target: 1, reward: 120, unit: '' }
   ];
