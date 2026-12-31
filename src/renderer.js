@@ -146,21 +146,25 @@
         ctx.restore();
       }
 
-      // 14b. Orbital Heighliner Beacon when flying high on Arrakis and a Heighliner is ahead above view
-      if (altitudeMeters >= 150 && !game.inBonusStage && game.state === 'flying') {
+      // 14b. Orbital Heighliner Beacon when flying high on Arrakis and a rare Heighliner is ahead above view
+      if (altitudeMeters >= 300 && !game.inBonusStage && game.state === 'flying') {
         let bestH = null;
         const ents = game.entities.entities;
         for (let i = 0; i < ents.length; i++) {
           const e = ents[i];
-          if (e.type === 'heighliner' && !e.warped && e.x > game.player.x - 100 && e.x < game.player.x + 2800) {
+          if (e.type === 'heighliner' && !e.warped && e.x > game.player.x - 120 && e.x < game.player.x + 4400) {
             if (!bestH || e.x < bestH.x) bestH = e;
           }
         }
         if (bestH) {
           const hScreenY = (bestH.y - cam.y) * zoom + h * 0.5;
-          if (hScreenY < 45) {
-            const hScreenX = Math.max(82, Math.min(w - 82, (bestH.x - cam.x) * zoom + w * 0.5));
+          const rawX = (bestH.x - cam.x) * zoom + w * 0.5;
+          if (hScreenY < 45 || rawX > w - 40) {
+            const distPx = bestH.x - game.player.x;
+            const distM = Math.max(0, Math.round(distPx / window.TG.CONFIG.PIXELS_PER_METER));
+            const hScreenX = Math.max(92, Math.min(w - 92, rawX));
             const by = Math.max(54, this.hudClearY + 2);
+            const label = rawX > w - 40 && distM > 20 ? `🌌 HIGHLINER ${distM} m ↗` : '🌌 HIGHLINER ↑';
             ctx.save();
             ctx.fillStyle = 'rgba(12, 22, 42, 0.88)';
             ctx.strokeStyle = '#22d3ee';
@@ -168,7 +172,7 @@
             ctx.shadowColor = '#22d3ee';
             ctx.shadowBlur = 12;
             ctx.beginPath();
-            ctx.roundRect(hScreenX - 72, by, 144, 26, 13);
+            ctx.roundRect(hScreenX - 84, by, 168, 26, 13);
             ctx.fill();
             ctx.stroke();
             ctx.shadowBlur = 0;
@@ -176,7 +180,7 @@
             ctx.font = '800 11.5px "Segoe UI", system-ui, sans-serif';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
-            ctx.fillText('🌌 HIGHLINER ↑', hScreenX, by + 13);
+            ctx.fillText(label, hScreenX, by + 13);
             ctx.restore();
           }
         }
@@ -247,15 +251,16 @@
     }
 
     _drawSky(ctx, w, h, biome, cam, time, planet, altitudeMeters = 0) {
-      const spaceT = Math.max(0, Math.min(1, (altitudeMeters - 45) / 105));
+      const spaceT = Math.max(0, Math.min(1, (altitudeMeters - 70) / 240));
+      const deepSpaceT = Math.max(0, Math.min(1, (altitudeMeters - 310) / 200));
       const lerpC = (a, b, t) => [
         Math.round(a[0] + (b[0] - a[0]) * t),
         Math.round(a[1] + (b[1] - a[1]) * t),
         Math.round(a[2] + (b[2] - a[2]) * t)
       ];
-      const topC = lerpC(biome.skyTop, [4, 6, 18], spaceT);
-      const midC = lerpC(biome.skyMid, [10, 16, 44], spaceT);
-      const botC = lerpC(biome.skyBottom, [22, 34, 72], spaceT);
+      const topC = lerpC(biome.skyTop, [3, 5, 16], spaceT);
+      const midC = lerpC(biome.skyMid, [8, 12, 36], spaceT);
+      const botC = lerpC(biome.skyBottom, [18, 28, 62], spaceT);
 
       const grad = ctx.createLinearGradient(0, 0, 0, h);
       grad.addColorStop(0, rgb(topC));
@@ -263,6 +268,26 @@
       grad.addColorStop(1, rgb(botC));
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, w, h);
+
+      // Cosmic Spacefold nebula bands above 310m (High Orbit & Spacefold Belt!)
+      if (deepSpaceT > 0.02) {
+        ctx.save();
+        ctx.globalAlpha = deepSpaceT * 0.42;
+        const neb1 = ctx.createRadialGradient(w * 0.28, h * 0.26, 20, w * 0.28, h * 0.26, Math.max(w * 0.48, 360));
+        neb1.addColorStop(0, 'rgba(34, 211, 238, 0.55)');
+        neb1.addColorStop(0.5, 'rgba(139, 92, 246, 0.25)');
+        neb1.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = neb1;
+        ctx.fillRect(0, 0, w, h);
+
+        const neb2 = ctx.createRadialGradient(w * 0.72, h * 0.38, 16, w * 0.72, h * 0.38, Math.max(w * 0.42, 320));
+        neb2.addColorStop(0, 'rgba(192, 132, 252, 0.48)');
+        neb2.addColorStop(0.55, 'rgba(56, 189, 248, 0.18)');
+        neb2.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = neb2;
+        ctx.fillRect(0, 0, w, h);
+        ctx.restore();
+      }
 
       // Stars (grow intense in deeper biomes and across full sky in Stratosphere/Orbit!)
       const starAlpha = Math.max(biome.stars, spaceT * 0.98);
@@ -272,10 +297,10 @@
           const s = this.stars[i];
           const twinkle = 0.65 + 0.35 * Math.sin(time * 1.9 + s.tw);
           ctx.globalAlpha = starAlpha * twinkle;
-          ctx.fillStyle = i % 7 === 0 && spaceT > 0.25 ? '#bae6fd' : '#fff6e0';
+          ctx.fillStyle = i % 7 === 0 && spaceT > 0.25 ? '#bae6fd' : i % 11 === 0 && deepSpaceT > 0.2 ? '#f0abfc' : '#fff6e0';
           ctx.beginPath();
           const sy = spaceT > 0.2 ? (s.y / 0.52) * h * 0.92 : s.y * h;
-          ctx.arc(s.x * w, sy, s.r * (1 + spaceT * 0.35), 0, Math.PI * 2);
+          ctx.arc(s.x * w, sy, s.r * (1 + spaceT * 0.35 + deepSpaceT * 0.25), 0, Math.PI * 2);
           ctx.fill();
         }
         ctx.restore();
@@ -340,23 +365,25 @@
         ctx.fill();
       }
 
-      // Twin moons (Arrakis) or lone planet moon (Caladan / Salusa)
-      if (biome.moonAlpha > 0.04) {
+      // Twin moons (Arrakis) or lone planet moon (Caladan / Salusa) — grow brighter in High Orbit!
+      const moonVis = Math.max(biome.moonAlpha, deepSpaceT * 0.92);
+      if (moonVis > 0.04) {
         ctx.save();
-        ctx.globalAlpha = biome.moonAlpha;
+        ctx.globalAlpha = moonVis;
+        const mScale = 1 + deepSpaceT * 0.35;
         ctx.fillStyle = sunStyle === 'ocean' ? '#e0f2fe' : sunStyle === 'crimson' ? '#fca5a5' : '#f5e4cb';
         ctx.beginPath();
-        ctx.arc(w * 0.22, h * 0.17, 26, 0, Math.PI * 2);
+        ctx.arc(w * 0.22, h * 0.17, 26 * mScale, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = rgb(topC, 0.55);
         ctx.beginPath();
-        ctx.arc(w * 0.22 + 9, h * 0.17 - 4, 23, 0, Math.PI * 2);
+        ctx.arc(w * 0.22 + 9 * mScale, h * 0.17 - 4 * mScale, 23 * mScale, 0, Math.PI * 2);
         ctx.fill();
 
         if (sunStyle === 'desert') {
           ctx.fillStyle = '#e7d0b8';
           ctx.beginPath();
-          ctx.arc(w * 0.29, h * 0.23, 12, 0, Math.PI * 2);
+          ctx.arc(w * 0.29, h * 0.23, 12 * mScale, 0, Math.PI * 2);
           ctx.fill();
         }
         ctx.restore();
@@ -860,8 +887,13 @@
         const margin =
           e.type === 'sandworm'
             ? e.length * 0.75 + 220
-            : e.type === 'heighliner' || e.type === 'return_portal' || e.type === 'harkonnen_frigate'
-              ? 360
+            : e.type === 'heighliner' ||
+                e.type === 'return_portal' ||
+                e.type === 'harkonnen_frigate' ||
+                e.type === 'choam_freighter' ||
+                e.type === 'sardaukar_drop' ||
+                e.type === 'fold_rift'
+              ? 380
               : 280;
         if (e.x < viewLeft - margin || e.x > viewRight + margin) continue;
 
@@ -874,6 +906,7 @@
           else if (e.type === 'steam_vent') this._drawSteamVent(ctx, e, time);
           else if (e.type === 'lava_thermal') this._drawLavaThermal(ctx, e, time);
           else if (e.type === 'return_portal') this._drawReturnPortal(ctx, e, time);
+          else if (e.type === 'fold_rift' && !e.dead) this._drawFoldRift(ctx, e, time);
         } else {
           if (e.type === 'thumper') this._drawThumper(ctx, e, time);
           else if (e.type === 'harvester' && !e.dead) this._drawHarvester(ctx, e, time);
@@ -886,13 +919,304 @@
           else if (e.type === 'shield_pickup' && !e.dead) this._drawShieldPickup(ctx, e, time);
           else if (e.type === 'planet_resource' && !e.dead) this._drawPlanetResource(ctx, e, time);
           else if (e.type === 'weather_sat' && !e.dead) this._drawWeatherSat(ctx, e, time);
+          else if (e.type === 'spice_balloon' && !e.dead) this._drawSpiceBalloon(ctx, e, time);
           else if (e.type === 'storm_cloud' && !e.dead) this._drawStormCloud(ctx, e, time);
           else if (e.type === 'bg_ship' && !e.dead) this._drawBeneGesseritShip(ctx, e, time);
           else if (e.type === 'harkonnen_frigate' && !e.dead) this._drawHarkonnenFrigate(ctx, e, time);
+          else if (e.type === 'sardaukar_drop' && !e.dead) this._drawSardaukarDrop(ctx, e, time);
+          else if (e.type === 'choam_freighter' && !e.dead) this._drawChoamFreighter(ctx, e, time);
+          else if (e.type === 'orbital_debris' && !e.dead) this._drawOrbitalDebris(ctx, e, time);
           else if (e.type === 'defense_sat' && !e.dead) this._drawDefenseSat(ctx, e, time);
           else if (e.type === 'heighliner' && !e.dead) this._drawHeighliner(ctx, e, time);
         }
       }
+    }
+
+    _drawSpiceBalloon(ctx, e, time) {
+      ctx.save();
+      ctx.translate(e.x, e.y);
+
+      // Soft warm amber-violet spice glow
+      const glow = ctx.createRadialGradient(0, -10, 10, 0, -10, 68);
+      glow.addColorStop(0, 'rgba(251, 191, 36, 0.45)');
+      glow.addColorStop(0.55, 'rgba(168, 85, 247, 0.22)');
+      glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(0, -10, 68, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Suspension cables to gondola
+      ctx.strokeStyle = 'rgba(254, 240, 138, 0.72)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(-22, 16);
+      ctx.lineTo(-12, 34);
+      ctx.moveTo(22, 16);
+      ctx.lineTo(12, 34);
+      ctx.stroke();
+
+      // Collector gondola
+      ctx.fillStyle = '#451a03';
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(-16, 32, 32, 16, 5);
+      ctx.fill();
+      ctx.stroke();
+
+      // Pulsing spice beacon inside gondola
+      const pulse = 0.65 + Math.sin(time * 6 + e.phase) * 0.35;
+      ctx.fillStyle = `rgba(192, 132, 252, ${pulse})`;
+      ctx.beginPath();
+      ctx.arc(0, 40, 5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Dirigible balloon gasbag
+      const bagGrad = ctx.createLinearGradient(0, -48, 0, 18);
+      bagGrad.addColorStop(0, '#fde047');
+      bagGrad.addColorStop(0.5, '#d97706');
+      bagGrad.addColorStop(1, '#6b21a8');
+      ctx.fillStyle = bagGrad;
+      ctx.strokeStyle = '#fef08a';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.ellipse(0, -14, 46, 32, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Vertical seam ribs
+      ctx.strokeStyle = 'rgba(254, 249, 195, 0.45)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.ellipse(0, -14, 22, 31, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Upward boost chevron hint
+      const liftY = -56 - ((time * 24) % 10);
+      ctx.strokeStyle = 'rgba(254, 240, 138, 0.85)';
+      ctx.lineWidth = 2.6;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-10, liftY + 6);
+      ctx.lineTo(0, liftY - 2);
+      ctx.lineTo(10, liftY + 6);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    _drawSardaukarDrop(ctx, e, time) {
+      ctx.save();
+      ctx.translate(e.x, e.y);
+
+      const hw = e.width * 0.5;
+      const hh = e.height * 0.5;
+
+      // Thruster flare on right (flies left)
+      const flare = 0.82 + Math.sin(time * 22 + e.phase) * 0.25;
+      ctx.fillStyle = 'rgba(251, 146, 60, 0.85)';
+      ctx.beginPath();
+      ctx.moveTo(hw - 10, -8);
+      ctx.lineTo(hw + 36 * flare, 0);
+      ctx.lineTo(hw - 10, 8);
+      ctx.closePath();
+      ctx.fill();
+
+      // Sleek razor-edged ivory/titanium Imperial hull
+      const hullGrad = ctx.createLinearGradient(0, -hh, 0, hh);
+      hullGrad.addColorStop(0, '#f8fafc');
+      hullGrad.addColorStop(0.55, '#94a3b8');
+      hullGrad.addColorStop(1, '#1e293b');
+      ctx.fillStyle = hullGrad;
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(-hw, 2);
+      ctx.lineTo(-hw + 44, -hh + 10);
+      ctx.lineTo(hw - 20, -hh + 10);
+      ctx.lineTo(hw, -12);
+      ctx.lineTo(hw - 18, hh - 8);
+      ctx.lineTo(-hw + 30, hh - 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Bright golden-amber top bounce deck strip!
+      ctx.strokeStyle = '#fef08a';
+      ctx.shadowColor = '#f59e0b';
+      ctx.shadowBlur = 12;
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(-hw + 44, -hh + 9);
+      ctx.lineTo(hw - 22, -hh + 9);
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      // Crimson ventral danger thrusters / cannons
+      ctx.fillStyle = '#ef4444';
+      ctx.shadowColor = '#ef4444';
+      ctx.shadowBlur = 10;
+      for (let tx = -hw + 52; tx <= hw - 42; tx += 42) {
+        ctx.beginPath();
+        ctx.arc(tx, hh - 9, 4.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.shadowBlur = 0;
+
+      // Imperial gold chevron stripe
+      ctx.fillStyle = '#d97706';
+      ctx.beginPath();
+      ctx.moveTo(-12, -8);
+      ctx.lineTo(24, -8);
+      ctx.lineTo(14, 8);
+      ctx.lineTo(-22, 8);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    _drawChoamFreighter(ctx, e, time) {
+      ctx.save();
+      ctx.translate(e.x, e.y);
+
+      const hw = e.width * 0.5;
+      const hh = e.height * 0.5;
+
+      // Glowing cyan-gold orbital slipstream aura
+      const aura = ctx.createRadialGradient(0, 0, 18, 0, 0, hw * 1.05);
+      aura.addColorStop(0, 'rgba(234, 179, 8, 0.28)');
+      aura.addColorStop(0.55, 'rgba(34, 211, 238, 0.20)');
+      aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, hw * 1.1, hh * 1.35, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Massive bronze-gold armored cargo hull
+      const hull = ctx.createLinearGradient(0, -hh, 0, hh);
+      hull.addColorStop(0, '#fde047');
+      hull.addColorStop(0.35, '#a16207');
+      hull.addColorStop(0.85, '#422006');
+      hull.addColorStop(1, '#1c1917');
+      ctx.fillStyle = hull;
+      ctx.strokeStyle = '#67e8f9';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.roundRect(-hw, -hh + 12, e.width, e.height - 24, 16);
+      ctx.fill();
+      ctx.stroke();
+
+      // Cargo bay pods along side
+      ctx.fillStyle = '#292524';
+      ctx.strokeStyle = '#eab308';
+      ctx.lineWidth = 1.6;
+      for (let bx = -hw + 26; bx <= hw - 64; bx += 54) {
+        ctx.beginPath();
+        ctx.roundRect(bx, -hh + 26, 40, e.height - 52, 6);
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      // Twin slipstream boost rings pulsing on top/bottom edges
+      const pulse = (time * 1.6 + e.phase) % 1;
+      ctx.strokeStyle = `rgba(103, 232, 249, ${(1 - pulse) * 0.78})`;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, hw * (0.45 + pulse * 0.35), hh * (0.7 + pulse * 0.55), 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Forward bridge glow
+      ctx.fillStyle = '#67e8f9';
+      ctx.shadowColor = '#22d3ee';
+      ctx.shadowBlur = 12;
+      ctx.fillRect(-hw + 8, -12, 12, 24);
+      ctx.shadowBlur = 0;
+
+      ctx.restore();
+    }
+
+    _drawOrbitalDebris(ctx, e, time) {
+      ctx.save();
+      ctx.translate(e.x, e.y);
+
+      // Pulsing orange-red hazard ring
+      const pulse = 0.75 + Math.sin(time * 5 + e.phase) * 0.25;
+      ctx.strokeStyle = `rgba(248, 113, 113, ${pulse * 0.52})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, e.radius + 8, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.rotate(time * (e.rotSpeed || 1.1) + e.phase);
+      // Twisted metallic hull shard
+      ctx.fillStyle = '#475569';
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-28, -10);
+      ctx.lineTo(-4, -30);
+      ctx.lineTo(26, -12);
+      ctx.lineTo(18, 20);
+      ctx.lineTo(-14, 26);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Broken solar panel strut
+      ctx.fillStyle = '#0c4a6e';
+      ctx.strokeStyle = '#f87171';
+      ctx.lineWidth = 1.6;
+      ctx.fillRect(-40, -5, 22, 10);
+      ctx.strokeRect(-40, -5, 22, 10);
+
+      // Glowing hot warning ember core
+      ctx.fillStyle = '#fb923c';
+      ctx.shadowColor = '#ef4444';
+      ctx.shadowBlur = 10;
+      ctx.beginPath();
+      ctx.arc(4, 2, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      ctx.restore();
+    }
+
+    _drawFoldRift(ctx, e, time) {
+      ctx.save();
+      ctx.translate(e.x, e.y);
+
+      const hw = e.width * 0.5;
+      const hh = e.height * 0.5;
+
+      // Swirling cyan-violet-gold Holtzman spacefold vortex
+      const grad = ctx.createRadialGradient(0, 0, 10, 0, 0, hh * 0.96);
+      grad.addColorStop(0, 'rgba(254, 249, 195, 0.94)');
+      grad.addColorStop(0.28, 'rgba(34, 211, 238, 0.72)');
+      grad.addColorStop(0.62, 'rgba(139, 92, 246, 0.42)');
+      grad.addColorStop(1, 'rgba(15, 23, 42, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, hw * 1.15, hh * 1.02, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Spinning dimensional rings
+      for (let r = 0; r < 3; r++) {
+        ctx.save();
+        ctx.rotate(time * (1.2 + r * 0.65) * (r % 2 === 0 ? 1 : -1) + e.phase);
+        ctx.strokeStyle = r === 0 ? '#67e8f9' : r === 1 ? '#e879f9' : '#fde047';
+        ctx.lineWidth = r === 0 ? 3.4 : 2.2;
+        ctx.shadowColor = ctx.strokeStyle;
+        ctx.shadowBlur = 14;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, hw * (0.48 + r * 0.16), hh * (0.34 + r * 0.2), 0, 0, Math.PI * 1.65);
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.shadowBlur = 0;
+
+      ctx.restore();
     }
 
     _drawStormCloud(ctx, e, time) {

@@ -955,25 +955,45 @@
       }
 
       const nextLayer =
-        this.altitudeMeters >= 245
-          ? 'orbit'
-          : this.altitudeMeters >= 155
-            ? 'upper_stratosphere'
-            : this.altitudeMeters >= 75
-              ? 'stratosphere'
-              : 'troposphere';
+        this.altitudeMeters >= 480
+          ? 'spacefold'
+          : this.altitudeMeters >= 380
+            ? 'high_orbit'
+            : this.altitudeMeters >= 270
+              ? 'low_orbit'
+              : this.altitudeMeters >= 170
+                ? 'mesosphere'
+                : this.altitudeMeters >= 80
+                  ? 'stratosphere'
+                  : 'troposphere';
       if (nextLayer !== this.atmosphereLayer) {
-        const prevLayer = this.atmosphereLayer;
+        const layerRank = {
+          troposphere: 0,
+          stratosphere: 1,
+          mesosphere: 2,
+          low_orbit: 3,
+          high_orbit: 4,
+          spacefold: 5
+        };
+        const prevRank = layerRank[this.atmosphereLayer] ?? 0;
+        const nextRank = layerRank[nextLayer] ?? 0;
         this.atmosphereLayer = nextLayer;
-        if (!this.inBonusStage) {
-          if (nextLayer === 'orbit' && prevLayer !== 'orbit') {
-            this.particles.spawnRing(this.player.x, this.player.y, 16, 138, '#22d3ee', 0.55, 5);
-            this.particles.spawnCallout(this.player.x, this.player.y - 54, '✦ ORBIT ERREICHT! HIGHLINER VORAUS!', '#67e8f9', 1.2, 1.8);
+        if (!this.inBonusStage && nextRank > prevRank) {
+          if (nextLayer === 'spacefold') {
+            this.particles.spawnRing(this.player.x, this.player.y, 18, 152, '#22d3ee', 0.6, 5);
+            this.particles.spawnCallout(this.player.x, this.player.y - 54, '✦ RAUMFALTUNGS-GÜRTEL! SELTENE HIGHLINER!', '#67e8f9', 1.24, 1.9);
             Audio.playNewRecord();
-          } else if (nextLayer === 'upper_stratosphere' && (prevLayer === 'troposphere' || prevLayer === 'stratosphere')) {
-            this.particles.spawnCallout(this.player.x, this.player.y - 50, '👁 OBERE STRATOSPHÄRE! FREGATTEN & BG-SCHIFFE', '#f0abfc', 1.08, 1.6);
+          } else if (nextLayer === 'high_orbit') {
+            this.particles.spawnRing(this.player.x, this.player.y, 16, 134, '#c084fc', 0.5, 4);
+            this.particles.spawnCallout(this.player.x, this.player.y - 52, '🌙 HOHER ORBIT! RAUMFALTUNGS-RISSE VORAUS!', '#c084fc', 1.15, 1.7);
             Audio.playSolariCollect();
-          } else if (nextLayer === 'stratosphere' && prevLayer === 'troposphere') {
+          } else if (nextLayer === 'low_orbit') {
+            this.particles.spawnCallout(this.player.x, this.player.y - 52, '🛰 NIEDERER ORBIT! CHOAM-FRACHTER & TRÜMMER', '#67e8f9', 1.12, 1.7);
+            Audio.playSolariCollect();
+          } else if (nextLayer === 'mesosphere') {
+            this.particles.spawnCallout(this.player.x, this.player.y - 50, '⚔ MESOSPHÄRE! FREGATTEN, SARDAUKAR & BG-SCHIFFE', '#f0abfc', 1.08, 1.6);
+            Audio.playSolariCollect();
+          } else if (nextLayer === 'stratosphere') {
             this.particles.spawnCallout(this.player.x, this.player.y - 48, '🌌 STRATOSPHÄRE ERREICHT!', '#a5b4fc', 1.08, 1.5);
             Audio.playSolariCollect();
           }
@@ -1124,11 +1144,13 @@
 
       for (let s = 0; s < steps; s++) {
         const altPx = Math.max(0, this.terrain.getY(p.x) - p.y);
-        const stratT = clamp((altPx - 850) / 1100, 0, 1);
-        const orbitT = clamp((altPx - 2100) / 1100, 0, 1);
+        const stratT = clamp((altPx - 900) / 1200, 0, 1);
+        const mesoT = clamp((altPx - 2100) / 1400, 0, 1);
+        const orbitT = clamp((altPx - 3500) / 1600, 0, 1);
+        const deepT = clamp((altPx - 5100) / 1200, 0, 1);
         const gravScale =
           (planet.gravityMult || 1) *
-          (1 - stratT * 0.16 - orbitT * 0.28) *
+          Math.max(0.20, 1 - stratT * 0.22 - mesoT * 0.20 - orbitT * 0.22 - deepT * 0.16) *
           (this.spiceTranceTimer > 0 ? 0.58 : 1.0);
         let ax = 0;
         let ay = CONFIG.GRAVITY * gravScale;
@@ -1150,15 +1172,18 @@
           ax += 65;
         }
 
-        const dragReduction = (planet.dragMult || 1) * (1 - wingsLv * 0.065) * (1 - stratT * 0.26 - orbitT * 0.28);
-        ax -= p.vx * Math.abs(p.vx) * CONFIG.AIR_DRAG_X * Math.max(0.25, dragReduction);
-        ay -= p.vy * Math.abs(p.vy) * CONFIG.AIR_DRAG_Y * Math.max(0.25, dragReduction);
+        const dragReduction =
+          (planet.dragMult || 1) *
+          (1 - wingsLv * 0.065) *
+          Math.max(0.18, 1 - stratT * 0.20 - mesoT * 0.20 - orbitT * 0.22 - deepT * 0.16);
+        ax -= p.vx * Math.abs(p.vx) * CONFIG.AIR_DRAG_X * Math.max(0.18, dragReduction);
+        ay -= p.vy * Math.abs(p.vy) * CONFIG.AIR_DRAG_Y * Math.max(0.18, dragReduction);
 
         p.vx += ax * sdt;
         p.vy += ay * sdt;
-        // Clamp extreme velocities safely (expanded for 245m+ Orbit climbs!)
-        p.vx = clamp(p.vx, -180, 2150);
-        p.vy = clamp(p.vy, -1650, 1220);
+        // Clamp extreme velocities safely (expanded for 540m+ Spacefold Belt climbs!)
+        p.vx = clamp(p.vx, -180, 2400);
+        p.vy = clamp(p.vy, -1850, 1280);
 
         p.x += p.vx * sdt;
         p.y += p.vy * sdt;
@@ -1902,8 +1927,8 @@
             this._awardSpice(6);
             this._awardSolari(12);
             this._recordRunStat('orbitalHits', 1);
-            p.vx = Math.max(p.vx + 260, 920);
-            p.vy = Math.min(p.vy - 360, -760);
+            p.vx = Math.max(p.vx + 280, 960);
+            p.vy = Math.min(p.vy - 380, -880);
             p.onGround = false;
             this.launchFlameTimer = 0.72;
             this.shake = 10;
@@ -1913,6 +1938,26 @@
             this.particles.burstSparks(e.x, e.y, '#7dd3fc', 22);
             this.particles.spawnCallout(e.x, e.y - 46, '🛰 WETTERSATELLIT! +50% DYNAMO!', '#7dd3fc', 1.16, 1.5);
             this._addDynamoCharge(0.5, e.x, e.y);
+          }
+        } else if (e.type === 'spice_balloon') {
+          const d = Math.hypot(p.x - e.x, p.y - e.y);
+          if (d < e.radius + 34) {
+            e.cooldown = 1.6;
+            this.discover('spice_balloon');
+            this._bumpCombo(3);
+            this._awardSpice(8);
+            this._awardSolari(8);
+            this._recordRunStat('orbitalHits', 1);
+            p.vx = Math.max(p.vx + 220, 840);
+            p.vy = Math.min(p.vy - 340, -780);
+            p.onGround = false;
+            this.launchFlameTimer = 0.65;
+            this.shake = 8;
+            Audio.playRampLaunch();
+            this._vibrate([14, 12, 18]);
+            this.particles.spawnRing(e.x, e.y, 14, 118, '#fbbf24', 0.45, 5);
+            this.particles.burstSparks(e.x, e.y, '#fde047', 20);
+            this.particles.spawnCallout(e.x, e.y - 54, '🎈 CHOAM-BALLON! +8 ✦ +8 ◉', '#fde68a', 1.14, 1.5);
           }
         } else if (e.type === 'storm_cloud') {
           if (Math.abs(p.x - e.x) < e.width * 0.48 && Math.abs(p.y - e.y) < e.height * 0.56) {
@@ -1974,6 +2019,88 @@
               return;
             }
           }
+        } else if (e.type === 'sardaukar_drop') {
+          if (Math.abs(p.x - e.x) < e.width * 0.50 && Math.abs(p.y - e.y) < e.height * 0.58) {
+            const topBounce = p.vy >= -60 && p.y <= e.y - e.height * 0.18;
+            this.discover('sardaukar_drop');
+            if (topBounce) {
+              e.cooldown = 1.3;
+              this._bumpCombo(6);
+              this._awardSolari(22);
+              this._recordRunStat('orbitalHits', 1);
+              p.vy = Math.min(p.vy - 420, -1020);
+              p.vx = Math.max(p.vx + 260, 1080);
+              p.onGround = false;
+              this.launchFlameTimer = 0.8;
+              this.shake = 14;
+              Audio.playRampLaunch();
+              Audio.playExplosion();
+              this._vibrate([18, 16, 26]);
+              this.particles.spawnRing(e.x, e.y - e.height * 0.4, 14, 146, '#f8fafc', 0.46, 5);
+              this.particles.burstSparks(e.x, e.y - e.height * 0.4, '#fde047', 26);
+              this.particles.spawnCallout(e.x, e.y - e.height * 0.72, '⚔ SARDAUKAR-KATAPULT! +22 ◉', '#fef08a', 1.22, 1.6);
+            } else if (this.shieldCharges > 0) {
+              this.shieldCharges -= 1;
+              e.cooldown = 1.2;
+              if (this.inBonusStage) this.bonusStagePerfect = false;
+              p.vy = -660;
+              p.vx = Math.max(p.vx + 180, 860);
+              p.onGround = false;
+              this.shake = 12;
+              Audio.playShieldRicochet();
+              this.particles.burstSparks(e.x, e.y, '#38bdf8', 24);
+              this.particles.spawnCallout(e.x, e.y - 52, '🛡 SCHILD PRALLT AM SARDAUKAR AB!', '#67e8f9', 1.08);
+            } else {
+              this._triggerCrash('sardaukar', '💥 VOM SARDAUKAR-KREUZER ZERSTÖRT!', '#fca5a5');
+              return;
+            }
+          }
+        } else if (e.type === 'choam_freighter') {
+          if (Math.abs(p.x - e.x) < e.width * 0.56 && Math.abs(p.y - e.y) < e.height * 0.68) {
+            e.cooldown = 1.8;
+            this.discover('choam_freighter');
+            this._bumpCombo(5);
+            this._awardSpice(15);
+            this._awardSolari(18);
+            this._recordRunStat('orbitalHits', 1);
+            p.vx = Math.max(p.vx + 320, 1220);
+            p.vy = Math.min(p.vy - 400, -960);
+            p.onGround = false;
+            this.launchFlameTimer = 0.8;
+            this.shake = 12;
+            Audio.playSatelliteBoost();
+            this._vibrate([18, 16, 26]);
+            this.particles.spawnRing(e.x, e.y, 18, 158, '#eab308', 0.55, 6);
+            this.particles.burstSparks(e.x, e.y, '#67e8f9', 26);
+            this.particles.spawnCallout(e.x, e.y - 62, '🚢 CHOAM-FRACHTER! +15 ✦ +18 ◉ +50% DYNAMO!', '#fde047', 1.2, 1.7);
+            this._addDynamoCharge(0.5, e.x, e.y);
+          }
+        } else if (e.type === 'orbital_debris') {
+          const d = Math.hypot(p.x - e.x, p.y - e.y);
+          if (d < e.radius + 28) {
+            e.cooldown = 1.3;
+            this.discover('orbital_debris');
+            if (this.inBonusStage) this.bonusStagePerfect = false;
+            if (this.shieldCharges > 0) {
+              this.shieldCharges -= 1;
+              this._awardSolari(10);
+              p.vx = Math.max(p.vx + 160, 960);
+              p.vy = Math.min(p.vy - 240, -560);
+              this.shake = 10;
+              Audio.playShieldRicochet();
+              this.particles.burstSparks(e.x, e.y, '#38bdf8', 22);
+              this.particles.spawnCallout(e.x, e.y - 46, '🛡 TRÜMMER DURCHBROCHEN! +10 ◉', '#67e8f9', 1.1);
+            } else {
+              p.vx *= 0.56;
+              p.vy = Math.max(p.vy + 260, 320);
+              this.combo = 1;
+              this.comboTimer = 0;
+              this.shake = 13;
+              Audio.playRockHit();
+              this.particles.burstSparks(e.x, e.y, '#fb923c', 22);
+              this.particles.spawnCallout(e.x, e.y - 48, '☄ TRÜMMER-TREFFER! ABGEDRÄNGT!', '#fca5a5', 1.12);
+            }
+          }
         } else if (e.type === 'defense_sat') {
           const d = Math.hypot(p.x - e.x, p.y - e.y);
           if (d < e.radius + 30) {
@@ -2008,8 +2135,8 @@
             this._awardSolari(20);
             this._recordRunStat('orbitalHits', 1);
             this.spiceTranceTimer = Math.max(this.spiceTranceTimer, 3.5);
-            p.vx = Math.max(p.vx + 340, 1140);
-            p.vy = -960;
+            p.vx = Math.max(p.vx + 360, 1180);
+            p.vy = -1040;
             p.onGround = false;
             this.launchFlameTimer = 0.85;
             this.shake = 12;
@@ -2018,6 +2145,25 @@
             this.particles.spawnRing(e.x, e.y, 18, 160, '#c084fc', 0.55, 6);
             this.particles.burstSparks(e.x, e.y, '#e879f9', 26);
             this.particles.spawnCallout(e.x, e.y - 68, '👁 BENE-GESSERIT-SCHUB! KURS ORBIT!', '#f0abfc', 1.22, 1.7);
+          }
+        } else if (e.type === 'fold_rift') {
+          if (Math.abs(p.x - e.x) < e.width * 0.64 && Math.abs(p.y - e.y) < e.height * 0.64) {
+            e.cooldown = 2.0;
+            this.discover('fold_rift');
+            this._bumpCombo(6);
+            this._awardSolari(25);
+            this._recordRunStat('orbitalHits', 1);
+            this.spiceTranceTimer = Math.max(this.spiceTranceTimer, 3.6);
+            p.vx = Math.max(p.vx + 360, 1340);
+            p.vy = -980;
+            p.onGround = false;
+            this.launchFlameTimer = 0.9;
+            this.shake = 13;
+            Audio.playBeneGesserit();
+            this._vibrate([20, 18, 28, 18, 34]);
+            this.particles.spawnRing(e.x, e.y, 18, 178, '#22d3ee', 0.58, 6);
+            this.particles.burstSparks(e.x, e.y, '#67e8f9', 28);
+            this.particles.spawnCallout(e.x, e.y - 70, '🔮 RAUMFALTUNGS-RISS! +25 ◉ KURS HIGHLINER!', '#67e8f9', 1.24, 1.8);
           }
         } else if (e.type === 'planet_resource') {
           const d = Math.hypot(p.x - e.x, p.y - e.y);
@@ -2323,7 +2469,7 @@
           ? 0.62
           : isPreFlight
             ? 0.88
-            : clamp(1.0 - altitude * 0.00024 - Math.max(0, Math.hypot(p.vx, p.vy) - 520) * 0.00012, 0.44, 0.98);
+            : clamp(1.0 - altitude * 0.00014 - Math.max(0, Math.hypot(p.vx, p.vy) - 520) * 0.00010, 0.40, 0.98);
 
       const viewportScale = isPortrait
         ? clamp(vw / 820, 0.44, 0.88)
