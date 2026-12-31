@@ -14,7 +14,7 @@ Dein Hauptmotor ist ausgefallen — mit einem letzten Not-Impuls schleuderst du 
 - **Seltene Sandwürmer in 4 Größen** (nur auf Arrakis!) – *Jungwurm*, *Sandwurm*, *Großer Shai-Hulud* & der legendäre, bildschirmfüllende *Der Alte Mann*
 - **Tiefer Orbit (245–310 m) & 3 neue Gefahren:** Überquere **Stratosphäre**, **Obere Stratosphäre** und **Orbit** vorbei an **Coriolis-Gewitterwolken**, **Harkonnen-Fregatten** (oben riskanter Katapult-Bounce!) und **Abwehr-Satelliten** bis zum **Gilden-Highliner**!
 - **Arrakis & 3 begrenzte Bonus-Welten:** Spice & Sandwürmer gibt es exklusiv auf Arrakis. **Caladan (750 m)**, **Giedi Prime (850 m)** & **Salusa Secundus (950 m)** sind zeitlose High-Risk/High-Reward-Bonuslevel mit eigenen Mechaniken (Water-Skimming, Öl-Rampen, Lava-Thermik), exklusiven Ressourcen (`💧`, `⬢`, `🜂`) und einem **Rückkehr-Portal** zurück nach Arrakis!
-- **Solari (◉), 15 Flug-Missionen, Karten-Packs & 8 Thopter-Skins:** Verdiene Solari unabhängig von Spice, öffne 3 Pack-Stufen mit 3D-Karten-Flip und sammle 8 einzigartige Ornithopter-Skins inklusive glänzender **★ FOIL**-Upgrades!
+- **Solari (◉), 24 Dune-Sammelkarten (6 Sets), 12 Skins & 6 Packs:** Sammle Figuren, Wesen & Artefakte (*Paul Muad'Dib*, *Chani*, *Shai-Hulud*, *Baron Harkonnen*, *Caladan-Leviathan* u. v. m.) in 3 Solari-Packs & 3 exklusiven **Planeten-Packs** (`💧`, `⬢`, `🜂`). Vervollständige Sets für exklusive Skins (+40 ◉ Bonus) oder ziehe seltene, legendäre und **mythische Direkt-Drop-Skins**!
 - **Erweiterte Thopter-Werkstatt** (bis Stufe 7/6/4) & **Arrakis- & Orbit-Kodex (25 Einträge)** mit `localStorage`-Speicherung
 - **Prozeduraler Web-Audio-Sound** (Wind, Sandrutschen, Sturm-Grollen, Wurm-Gebrüll, Spice- & Solari-Chimes, Pack-Openings & Raumfaltungs-Warp)
 

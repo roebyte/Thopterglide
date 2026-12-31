@@ -2552,3 +2552,397 @@ body.is-touch .buff-chip {
   }
 }
 
+/* ===== Update 2: Dune Card Sets, Mythic Rarity & Planet Packs ===== */
+.hangar-wallet-group {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+}
+
+.hangar-res-bar {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: nowrap;
+}
+
+.hangar-res-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid color-mix(in srgb, var(--res-accent, #e8a849) 52%, transparent);
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--cream);
+  white-space: nowrap;
+}
+
+.hangar-res-chip strong {
+  color: var(--res-accent, #fde047);
+  font-variant-numeric: tabular-nums;
+}
+
+.packs-section-title {
+  margin: 4px 0 8px;
+  font-size: 12.5px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--solari-bright);
+}
+
+.packs-section-title.packs-section-planet {
+  margin-top: 16px;
+  color: #7dd3fc;
+}
+
+.pack-card.planet-pack {
+  background: linear-gradient(165deg, rgba(16, 26, 40, 0.94), rgba(10, 14, 24, 0.97));
+}
+
+.pack-direct-tag {
+  margin-top: 6px;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #f9a8d4;
+  text-align: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(244, 114, 182, 0.14);
+  border: 1px solid rgba(244, 114, 182, 0.4);
+}
+
+.odds-chip.mythic {
+  color: #f472b6;
+  background: rgba(244, 114, 182, 0.12);
+}
+
+.pack-buy-btn.currency-caladan {
+  border-color: rgba(56, 189, 248, 0.72);
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.28), rgba(6, 95, 70, 0.34));
+  color: #bae6fd;
+}
+
+.pack-buy-btn.currency-giedi {
+  border-color: rgba(248, 113, 113, 0.72);
+  background: linear-gradient(135deg, rgba(220, 38, 38, 0.28), rgba(39, 39, 42, 0.44));
+  color: #fecaca;
+}
+
+.pack-buy-btn.currency-salusa {
+  border-color: rgba(251, 146, 60, 0.78);
+  background: linear-gradient(135deg, rgba(234, 88, 12, 0.32), rgba(124, 45, 18, 0.44));
+  color: #fed7aa;
+}
+
+/* Mythic prismatic rarity aura */
+@keyframes mythicPulse {
+  0% { box-shadow: 0 0 22px rgba(244, 114, 182, 0.58), 0 0 10px rgba(253, 224, 71, 0.42); border-color: #f472b6; }
+  50% { box-shadow: 0 0 32px rgba(56, 189, 248, 0.65), 0 0 14px rgba(244, 114, 182, 0.55); border-color: #fde047; }
+  100% { box-shadow: 0 0 22px rgba(244, 114, 182, 0.58), 0 0 10px rgba(253, 224, 71, 0.42); border-color: #f472b6; }
+}
+
+.flip-card-front.rarity-mythic,
+.skin-card.rarity-mythic,
+.album-card.rarity-mythic {
+  border: 2px solid #f472b6;
+  animation: mythicPulse 2.4s ease-in-out infinite;
+}
+
+.card-status-badge.direct-skin {
+  background: linear-gradient(90deg, #f472b6, #fde047);
+  color: #1f0a16;
+}
+
+.reveal-card-canvas {
+  width: 100%;
+  height: 98px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  display: block;
+}
+
+.reveal-card-kind {
+  font-size: 9.5px;
+  font-weight: 800;
+  color: var(--muted);
+  text-align: center;
+  padding: 4px 6px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.06);
+  letter-spacing: 0.04em;
+}
+
+.reveal-set-unlock {
+  width: 100%;
+  max-width: 640px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.reveal-set-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.24), rgba(250, 204, 21, 0.22));
+  border: 1.5px solid #fde047;
+  box-shadow: 0 0 22px rgba(250, 204, 21, 0.3);
+}
+
+.reveal-set-banner-text strong {
+  display: block;
+  font-size: 13.5px;
+  color: #fef08a;
+}
+
+.reveal-set-banner-text span {
+  font-size: 11.5px;
+  color: var(--cream);
+}
+
+.reveal-set-banner .reveal-equip-btn {
+  width: auto;
+  flex-shrink: 0;
+  padding: 7px 12px;
+}
+
+/* Collection Sets Album */
+.collection-sets {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.set-block {
+  padding: 12px;
+  border-radius: 16px;
+  background: rgba(20, 14, 12, 0.78);
+  border: 1px solid color-mix(in srgb, var(--set-accent, #e8a849) 48%, rgba(255, 255, 255, 0.08));
+}
+
+.set-block.completed {
+  border-color: color-mix(in srgb, var(--set-accent, #fde047) 90%, #fde047);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--set-accent, #fde047) 26%, transparent);
+}
+
+.set-block-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+
+.set-block-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.set-icon {
+  font-size: 22px;
+}
+
+.set-block-title strong {
+  display: block;
+  font-size: 14.5px;
+  color: var(--cream);
+}
+
+.set-progress-text {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.set-progress-track {
+  width: 120px;
+  height: 6px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+  margin-top: 3px;
+}
+
+.set-progress-fill {
+  height: 100%;
+  border-radius: 99px;
+  background: var(--set-accent, #fde047);
+  transition: width 0.25s ease;
+}
+
+.set-reward-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-size: 11px;
+  color: var(--cream);
+}
+
+.set-reward-chip canvas {
+  width: 58px;
+  height: 29px;
+  border-radius: 6px;
+  display: block;
+}
+
+.set-reward-chip .skin-equip-btn {
+  padding: 4px 8px;
+  font-size: 10px;
+  min-height: 26px;
+  width: auto;
+}
+
+.set-cards-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.album-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 6px;
+  border-radius: 12px;
+  background: linear-gradient(165deg, rgba(36, 26, 22, 0.92), rgba(16, 11, 10, 0.96));
+  border: 1.5px solid rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.album-card.owned.rarity-common { border-color: rgba(203, 213, 225, 0.55); }
+.album-card.owned.rarity-rare { border-color: rgba(56, 189, 248, 0.72); }
+.album-card.owned.rarity-epic { border-color: rgba(192, 132, 252, 0.82); }
+.album-card.owned.rarity-legendary { border-color: rgba(251, 191, 36, 0.92); }
+.album-card.locked { opacity: 0.62; }
+
+.album-card.is-foil::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(120deg, transparent 20%, rgba(255, 255, 255, 0.16) 46%, rgba(254, 240, 138, 0.24) 50%, rgba(103, 232, 249, 0.14) 54%, transparent 80%);
+  background-size: 260% 260%;
+  animation: foilShimmer 3.2s linear infinite;
+}
+
+.album-card-canvas {
+  width: 100%;
+  height: 68px;
+  border-radius: 8px;
+  display: block;
+}
+
+.album-card-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+  font-size: 9px;
+  font-weight: 800;
+}
+
+.album-card-name {
+  font-size: 11px;
+  font-weight: 900;
+  color: var(--cream);
+  line-height: 1.15;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.album-card-quote {
+  font-size: 9.5px;
+  color: var(--muted);
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.skin-unlock-hint {
+  font-size: 10px;
+  font-weight: 800;
+  color: #7dd3fc;
+  margin-top: 2px;
+}
+
+.skin-unlock-hint.mythic {
+  color: #f472b6;
+}
+
+@media (max-height: 520px) and (orientation: landscape) {
+  .hangar-wallet-group {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+  }
+  .hangar-tab {
+    padding: 5px 8px;
+    font-size: 11px;
+  }
+  .packs-section-title {
+    margin: 2px 0 6px;
+    font-size: 11px;
+  }
+  .packs-section-title.packs-section-planet {
+    margin-top: 10px;
+  }
+  .pack-direct-tag {
+    font-size: 9.5px;
+    margin-top: 4px;
+  }
+  .reveal-cards-row {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    justify-content: center;
+  }
+  .reveal-card-canvas {
+    height: 62px;
+  }
+  .reveal-card-kind {
+    font-size: 8.5px;
+    padding: 2px 4px;
+  }
+  .flip-card {
+    width: 156px;
+    height: 174px;
+    flex-shrink: 0;
+  }
+  .set-block {
+    padding: 8px 10px;
+  }
+  .set-cards-row {
+    gap: 6px;
+  }
+  .album-card-canvas {
+    height: 54px;
+  }
+  .album-card-quote {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) and (orientation: portrait) {
+  .set-cards-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+

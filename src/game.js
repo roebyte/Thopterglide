@@ -322,86 +322,229 @@
       }
     }
 
-    _rollSkinByRarity(rarity) {
-      const pool = window.TG.SKINS.filter((s) => s.rarity === rarity);
-      if (pool.length === 0) return window.TG.SKINS[0];
-      return pick(pool);
+    isCardOwned(cardId) {
+      return Array.isArray(this.save.ownedCards) && this.save.ownedCards.includes(cardId);
+    }
+
+    isCardFoil(cardId) {
+      return Array.isArray(this.save.foilCards) && this.save.foilCards.includes(cardId);
+    }
+
+    getSetProgress(setId) {
+      const set = window.TG.CARD_SETS.find((s) => s.id === setId);
+      if (!set) return { owned: 0, foil: 0, total: 0, completed: false, skinUnlocked: false };
+      const setCards = window.TG.CARDS.filter((c) => c.setId === setId);
+      const owned = setCards.filter((c) => this.isCardOwned(c.id)).length;
+      const foil = setCards.filter((c) => this.isCardFoil(c.id)).length;
+      const total = setCards.length;
+      const skinUnlocked = Array.isArray(this.save.ownedSkins) && this.save.ownedSkins.includes(set.rewardSkinId);
+      return { owned, foil, total, completed: total > 0 && owned >= total, skinUnlocked };
+    }
+
+    canAffordPack(packId) {
+      const pack = window.TG.PACKS.find((p) => p.id === packId);
+      if (!pack) return false;
+      const cur = pack.currency || 'solari';
+      if (cur === 'solari') {
+        return (this.save.solari || 0) >= pack.cost;
+      }
+      return ((this.save.resources && this.save.resources[cur]) || 0) >= pack.cost;
+    }
+
+    _pickByOdds(odds, order, fallback) {
+      const roll = Math.random();
+      let acc = 0;
+      for (let i = 0; i < order.length; i++) {
+        const key = order[i];
+        acc += odds[key] || 0;
+        if (roll <= acc) return key;
+      }
+      return fallback;
+    }
+
+    _rollDirectSkin(pack) {
+      const directOrder = ['rare', 'epic', 'legendary', 'mythic'];
+      const rarity = this._pickByOdds(pack.directSkinOdds || { rare: 0.5, epic: 0.3, legendary: 0.15, mythic: 0.05 }, directOrder, 'rare');
+      if (pack.preferredDirectSkin && Math.random() < 0.55) {
+        const pref = window.TG.SKINS.find((s) => s.id === pack.preferredDirectSkin && s.unlockType === 'direct');
+        if (pref && !this.save.ownedSkins.includes(pref.id)) {
+          return pref;
+        }
+      }
+      const pool = window.TG.SKINS.filter((s) => s.unlockType === 'direct' && s.rarity === rarity);
+      if (pool.length > 0) return pick(pool);
+      const anyDirect = window.TG.SKINS.filter((s) => s.unlockType === 'direct');
+      return anyDirect.length > 0 ? pick(anyDirect) : window.TG.SKINS[0];
+    }
+
+    _rollCardByRarity(rarity, focusSets = null) {
+      const useFocus = Array.isArray(focusSets) && focusSets.length > 0 && Math.random() < 0.72;
+      let pool = window.TG.CARDS.filter((c) => c.rarity === rarity && (!useFocus || focusSets.includes(c.setId)));
+      if (pool.length === 0) {
+        pool = window.TG.CARDS.filter((c) => c.rarity === rarity);
+      }
+      if (pool.length === 0) {
+        pool = window.TG.CARDS;
+      }
+      // Slight duplicate protection: 1 reroll if drawn card is already owned
+      let chosen = pick(pool);
+      if (this.isCardOwned(chosen.id) && pool.length > 1) {
+        const unowned = pool.filter((c) => !this.isCardOwned(c.id));
+        if (unowned.length > 0) chosen = pick(unowned);
+      }
+      return chosen;
+    }
+
+    _checkSetCompletions() {
+      const unlockedSets = [];
+      let setBonusSolari = 0;
+      window.TG.CARD_SETS.forEach((set) => {
+        const prog = this.getSetProgress(set.id);
+        if (!prog.completed) return;
+        const skin = window.TG.getSkinById(set.rewardSkinId);
+        if (!skin) return;
+        let upgradedFoil = false;
+        if (!this.save.ownedSkins.includes(skin.id)) {
+          this.save.ownedSkins.push(skin.id);
+          this.save.solari = (this.save.solari || 0) + 40;
+          setBonusSolari += 40;
+          if (prog.foil >= prog.total && !this.save.foilSkins.includes(skin.id)) {
+            this.save.foilSkins.push(skin.id);
+            upgradedFoil = true;
+          }
+          unlockedSets.push({ set, skin, bonusSolari: 40, isFoil: upgradedFoil });
+        } else if (prog.foil >= prog.total && !this.save.foilSkins.includes(skin.id)) {
+          this.save.foilSkins.push(skin.id);
+          unlockedSets.push({ set, skin, bonusSolari: 0, isFoil: true });
+        }
+      });
+      return { unlockedSets, setBonusSolari };
     }
 
     openPack(packId) {
       const pack = window.TG.PACKS.find((p) => p.id === packId);
-      if (!pack || this.save.solari < pack.cost) return null;
+      if (!pack || !this.canAffordPack(packId)) return null;
 
-      this.save.solari -= pack.cost;
-      const rarityOrder = ['common', 'rare', 'epic', 'legendary'];
+      if (!Array.isArray(this.save.ownedCards)) this.save.ownedCards = [];
+      if (!Array.isArray(this.save.foilCards)) this.save.foilCards = [];
+
+      const cur = pack.currency || 'solari';
+      if (cur === 'solari') {
+        this.save.solari -= pack.cost;
+      } else {
+        this.save.resources[cur] -= pack.cost;
+      }
+
+      const rarityOrder = ['common', 'rare', 'epic', 'legendary', 'mythic'];
+      const cardOrder = ['common', 'rare', 'epic', 'legendary'];
       const rarityIdx = (r) => rarityOrder.indexOf(r);
-
-      const pickRarity = (odds) => {
-        const roll = Math.random();
-        let acc = 0;
-        for (let i = 0; i < rarityOrder.length; i++) {
-          const r = rarityOrder[i];
-          acc += odds[r] || 0;
-          if (roll <= acc) return r;
-        }
-        return 'common';
-      };
 
       const drawnRarities = [];
       for (let i = 0; i < pack.cardCount; i++) {
-        drawnRarities.push(pickRarity(pack.odds));
+        drawnRarities.push(this._pickByOdds(pack.odds, cardOrder, 'common'));
       }
 
-      // Enforce guaranteed minimum rarity for premium packs
+      // Enforce guaranteed minimum rarity for premium / planet packs
       if (pack.guarantee) {
         const minIdx = rarityIdx(pack.guarantee);
         const hasMet = drawnRarities.some((r) => rarityIdx(r) >= minIdx);
         if (!hasMet) {
-          const upgradeIdx = drawnRarities.length - 1;
-          drawnRarities[upgradeIdx] = pack.guarantee;
+          drawnRarities[drawnRarities.length - 1] = pack.guarantee;
         }
       }
+
+      // Chance for final slot to become a Direct-Drop Chase Skin!
+      const directSkinSlot = Math.random() < (pack.directSkinChance || 0) ? pack.cardCount - 1 : -1;
 
       const cards = [];
       let totalRefund = 0;
       let bestRarity = 'common';
 
-      for (let i = 0; i < drawnRarities.length; i++) {
-        const rarity = drawnRarities[i];
-        if (rarityIdx(rarity) > rarityIdx(bestRarity)) bestRarity = rarity;
+      for (let i = 0; i < pack.cardCount; i++) {
+        if (i === directSkinSlot) {
+          const skin = this._rollDirectSkin(pack);
+          const rarity = skin.rarity;
+          if (rarityIdx(rarity) > rarityIdx(bestRarity)) bestRarity = rarity;
+          const rarityInfo = window.TG.SKIN_RARITIES[rarity] || window.TG.SKIN_RARITIES.rare;
+          let status = 'new';
+          let refund = 0;
 
-        const skin = this._rollSkinByRarity(rarity);
-        const rarityInfo = window.TG.SKIN_RARITIES[rarity];
-        let status = 'new';
-        let refund = 0;
-
-        if (!this.save.ownedSkins.includes(skin.id)) {
-          this.save.ownedSkins.push(skin.id);
-          status = 'new';
-          refund = 0;
-        } else if (!this.save.foilSkins.includes(skin.id)) {
-          this.save.foilSkins.push(skin.id);
-          status = 'foil';
-          refund = Math.round(rarityInfo.refund * 0.5);
+          if (!this.save.ownedSkins.includes(skin.id)) {
+            this.save.ownedSkins.push(skin.id);
+            status = 'new';
+            refund = 0;
+          } else if (!this.save.foilSkins.includes(skin.id)) {
+            this.save.foilSkins.push(skin.id);
+            status = 'foil';
+            refund = Math.round(rarityInfo.refund * 0.5);
+          } else {
+            status = 'duplicate';
+            refund = Math.round(rarityInfo.refund * 1.25);
+          }
+          totalRefund += refund;
+          cards.push({
+            entryType: 'skin',
+            skin,
+            rarityInfo,
+            status,
+            refund,
+            isFoil: status === 'foil' || this.isSkinFoil(skin.id)
+          });
         } else {
-          status = 'duplicate';
-          refund = Math.round(rarityInfo.refund * 1.5);
-        }
+          const rarity = drawnRarities[i];
+          const card = this._rollCardByRarity(rarity, pack.focusSets);
+          const actualRarity = card.rarity || rarity;
+          if (rarityIdx(actualRarity) > rarityIdx(bestRarity)) bestRarity = actualRarity;
+          const rarityInfo = window.TG.SKIN_RARITIES[actualRarity] || window.TG.SKIN_RARITIES.common;
+          let status = 'new';
+          let refund = 0;
 
-        totalRefund += refund;
-        cards.push({ skin, rarityInfo, status, refund, isFoil: status === 'foil' || this.isSkinFoil(skin.id) });
+          if (!this.save.ownedCards.includes(card.id)) {
+            this.save.ownedCards.push(card.id);
+            status = 'new';
+            refund = 0;
+          } else if (!this.save.foilCards.includes(card.id)) {
+            this.save.foilCards.push(card.id);
+            status = 'foil';
+            refund = Math.round(rarityInfo.refund * 0.45);
+          } else {
+            status = 'duplicate';
+            refund = Math.round(rarityInfo.refund * 1.1);
+          }
+          totalRefund += refund;
+          cards.push({
+            entryType: 'card',
+            card,
+            rarityInfo,
+            status,
+            refund,
+            isFoil: status === 'foil' || this.isCardFoil(card.id)
+          });
+        }
       }
 
       if (totalRefund > 0) {
         this.save.solari += totalRefund;
       }
 
+      // Check if any 4-card Dune set was just completed!
+      const { unlockedSets, setBonusSolari } = this._checkSetCompletions();
+      if (unlockedSets.length > 0 && rarityIdx(bestRarity) < rarityIdx('epic')) {
+        bestRarity = 'epic';
+      }
+
       window.TG.persistSave(this.save);
       Audio.playPackOpen(bestRarity);
-      this._vibrate(bestRarity === 'legendary' ? [22, 18, 28, 18, 36] : [16, 20]);
+      this._vibrate(
+        bestRarity === 'mythic'
+          ? [24, 16, 30, 16, 40, 16, 52]
+          : bestRarity === 'legendary' || unlockedSets.length > 0
+            ? [22, 18, 28, 18, 36]
+            : [16, 20]
+      );
       this.onUIUpdate('pack');
 
-      return { pack, cards, totalRefund, bestRarity };
+      return { pack, cards, unlockedSets, setBonusSolari, totalRefund, bestRarity };
     }
 
     getDynamoRequirement() {
@@ -912,25 +1055,31 @@
             const trailColors = {
               ibad: ['#38bdf8', '#93c5fd'],
               atreides: ['#34d399', '#fde047'],
+              ocean: ['#22d3ee', '#5eead4', '#bae6fd'],
               harkonnen: ['#ef4444', '#fca5a5'],
+              eclipse: ['#f8fafc', '#f87171', '#94a3b8'],
               sardaukar: ['#f8fafc', '#fde047'],
               bene_gesserit: ['#c084fc', '#f0abfc'],
-              navigator: ['#22d3ee', '#fbbf24']
+              navigator: ['#22d3ee', '#fbbf24'],
+              kwisatz: ['#fef08a', '#f472b6', '#38bdf8'],
+              worm_avatar: ['#fb923c', '#c084fc', '#fde047']
             }[skin.trail] || ['#fde047'];
             const col = pick(trailColors);
+            const isMythic = skin.rarity === 'mythic';
+            const isLeg = skin.rarity === 'legendary';
             this.particles.spawn({
               x: this.player.x - 24,
-              y: this.player.y + (Math.random() - 0.5) * 10,
+              y: this.player.y + (Math.random() - 0.5) * (isMythic ? 14 : 10),
               vx: -this.player.vx * 0.16 - Math.random() * 40,
-              vy: (Math.random() - 0.5) * 32,
-              size: skin.rarity === 'legendary' ? 3.2 : 2.4,
+              vy: (Math.random() - 0.5) * (isMythic ? 42 : 32),
+              size: isMythic ? 3.8 : isLeg ? 3.2 : 2.4,
               endSize: 0.3,
               color: col,
-              life: skin.rarity === 'legendary' ? 0.38 : 0.26,
+              life: isMythic ? 0.44 : isLeg ? 0.38 : 0.26,
               gravity: -15,
               glow: true
             });
-            this.dustTimer = skin.rarity === 'legendary' ? 0.035 : 0.052;
+            this.dustTimer = isMythic ? 0.028 : isLeg ? 0.035 : 0.052;
           }
         } else if (Math.random() < 0.4) {
           // Subtle damaged-engine smoke puff

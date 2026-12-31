@@ -355,25 +355,31 @@
       label: 'Gewöhnlich',
       color: '#cbd5e1',
       border: 'rgba(203, 213, 225, 0.45)',
-      refund: 20
+      refund: 16
     },
     rare: {
       label: 'Selten',
       color: '#38bdf8',
       border: 'rgba(56, 189, 248, 0.6)',
-      refund: 45
+      refund: 36
     },
     epic: {
       label: 'Episch',
       color: '#c084fc',
       border: 'rgba(192, 132, 252, 0.68)',
-      refund: 90
+      refund: 75
     },
     legendary: {
       label: 'Legendär',
       color: '#fbbf24',
       border: 'rgba(251, 191, 36, 0.85)',
-      refund: 170
+      refund: 150
+    },
+    mythic: {
+      label: 'Mythisch',
+      color: '#f472b6',
+      border: 'rgba(244, 114, 182, 0.95)',
+      refund: 260
     }
   };
 
@@ -383,6 +389,7 @@
       name: 'Arrakeen-Standard',
       house: 'Freihändler',
       rarity: 'common',
+      unlockType: 'starter',
       desc: 'Bewährter Bronze-Rumpf mit polierter Bauchplatte und Bernstein-Kanzel.',
       trail: 'none',
       palette: {
@@ -411,6 +418,8 @@
       name: 'Schmuggler-Schrottkiste',
       house: 'Wüstenschmuggler',
       rarity: 'common',
+      unlockType: 'set',
+      setId: 'smugglers_dune',
       desc: 'Rostig, zusammengeflickt und voller Funken — fliegt überraschend zäh!',
       trail: 'smuggler',
       palette: {
@@ -439,6 +448,8 @@
       name: 'Fremen-Wüstenschatten',
       house: 'Sietch Tabr',
       rarity: 'rare',
+      unlockType: 'set',
+      setId: 'sietch_fremen',
       desc: 'Matter Tarnsand mit leuchtend blauen Augen-von-Ibad-Gläsern.',
       trail: 'ibad',
       palette: {
@@ -467,6 +478,8 @@
       name: 'Atreides-Falke',
       house: 'Haus Atreides',
       rarity: 'rare',
+      unlockType: 'set',
+      setId: 'house_atreides',
       desc: 'Smaragdgrüner Panzer mit edler Goldverzierung — Ehre im Flug.',
       trail: 'atreides',
       palette: {
@@ -491,10 +504,42 @@
       }
     },
     {
+      id: 'caladan_leviathan',
+      name: 'Caladan-Sturmvogel',
+      house: 'Meere von Caladan',
+      rarity: 'rare',
+      unlockType: 'direct',
+      preferredPlanet: 'caladan',
+      desc: 'Tiefsee-Türkis mit leuchtenden Gischt-Schwingen — direkter Pack-Fund!',
+      trail: 'ocean',
+      palette: {
+        hullStops: ['#67e8f9', '#0284c7', '#082f49'],
+        hullStroke: '#042f2e',
+        tailFill: '#0e7490',
+        tailStroke: '#083344',
+        bellyColor: '#2dd4bf',
+        bellyHot: '#ccfbf1',
+        bellyGlow: '#14b8a6',
+        canopyStops: ['#e0f2fe', '#06b6d4', '#0c4a6e'],
+        helmetColor: '#082f49',
+        gogglesColor: '#67e8f9',
+        backWingFill: 'rgba(56, 189, 248, 0.28)',
+        backWingStroke: 'rgba(103, 232, 249, 0.85)',
+        backWingVein: 'rgba(45, 212, 191, 0.5)',
+        frontWingFill: 'rgba(186, 230, 253, 0.36)',
+        frontWingStroke: 'rgba(94, 234, 212, 0.95)',
+        frontWingVein: 'rgba(14, 165, 233, 0.55)',
+        flameStops: ['#ecfeff', '#22d3ee', 'rgba(2, 132, 199, 0)'],
+        accentGlow: 'rgba(34, 211, 238, 0.48)'
+      }
+    },
+    {
       id: 'harkonnen',
       name: 'Harkonnen-Hornisse',
       house: 'Haus Harkonnen',
       rarity: 'epic',
+      unlockType: 'set',
+      setId: 'house_harkonnen',
       desc: 'Obsidianschwarz mit glühend roter Kanzel und dunklen Blut-Schwingen.',
       trail: 'harkonnen',
       palette: {
@@ -519,10 +564,42 @@
       }
     },
     {
+      id: 'giedi_eclipse',
+      name: 'Schwarze Sonne',
+      house: 'Giedi Prime',
+      rarity: 'epic',
+      unlockType: 'direct',
+      preferredPlanet: 'giedi_prime',
+      desc: 'Monolithisches Schwarz mit gleißender Korona — seltener Direkt-Fund!',
+      trail: 'eclipse',
+      palette: {
+        hullStops: ['#e5e7eb', '#18181b', '#030712'],
+        hullStroke: '#000000',
+        tailFill: '#09090b',
+        tailStroke: '#ef4444',
+        bellyColor: '#f8fafc',
+        bellyHot: '#fecaca',
+        bellyGlow: '#ffffff',
+        canopyStops: ['#ffffff', '#94a3b8', '#09090b'],
+        helmetColor: '#030712',
+        gogglesColor: '#ffffff',
+        backWingFill: 'rgba(15, 23, 42, 0.52)',
+        backWingStroke: 'rgba(248, 250, 252, 0.85)',
+        backWingVein: 'rgba(239, 68, 68, 0.55)',
+        frontWingFill: 'rgba(24, 24, 27, 0.58)',
+        frontWingStroke: 'rgba(255, 255, 255, 0.96)',
+        frontWingVein: 'rgba(248, 113, 113, 0.65)',
+        flameStops: ['#ffffff', '#f87171', 'rgba(15, 23, 42, 0)'],
+        accentGlow: 'rgba(248, 250, 252, 0.52)'
+      }
+    },
+    {
       id: 'sardaukar',
       name: 'Sardaukar-Klinge',
       house: 'Imperiale Garde',
       rarity: 'epic',
+      unlockType: 'set',
+      setId: 'imperium_salusa',
       desc: 'Elfenbeinweißes Titan mit rasiermesserscharfen Silber-Gold-Schwingen.',
       trail: 'sardaukar',
       palette: {
@@ -551,6 +628,8 @@
       name: 'Bene-Gesserit-Seide',
       house: 'Schwesternschaft',
       rarity: 'legendary',
+      unlockType: 'set',
+      setId: 'sisterhood_guild',
       desc: 'Mystisches Violett-Obsidian mit schimmernden Amethyst-Seidenschwingen.',
       trail: 'bene_gesserit',
       palette: {
@@ -579,6 +658,7 @@
       name: 'Gilden-Navigator',
       house: 'Raumfahrergilde',
       rarity: 'legendary',
+      unlockType: 'direct',
       desc: 'Strahlendes Melange-Gold mit prismatischer Raumfaltungs-Aura.',
       trail: 'navigator',
       palette: {
@@ -601,42 +681,262 @@
         flameStops: ['#ecfeff', '#38bdf8', 'rgba(139, 92, 246, 0)'],
         accentGlow: 'rgba(34, 211, 238, 0.72)'
       }
+    },
+    {
+      id: 'kwisatz_golden',
+      name: 'Kwisatz-Haderach',
+      house: 'Goldener Pfad',
+      rarity: 'mythic',
+      unlockType: 'direct',
+      desc: 'Gleißendes Sonnen-Gold & Saphir-Auge — extrem seltener Mythisch-Fund!',
+      trail: 'kwisatz',
+      palette: {
+        hullStops: ['#fffbeb', '#fbbf24', '#92400e'],
+        hullStroke: '#f472b6',
+        tailFill: '#d97706',
+        tailStroke: '#fef08a',
+        bellyColor: '#38bdf8',
+        bellyHot: '#ffffff',
+        bellyGlow: '#f472b6',
+        canopyStops: ['#ecfeff', '#3b82f6', '#1e1b4b'],
+        helmetColor: '#0c4a6e',
+        gogglesColor: '#fde047',
+        backWingFill: 'rgba(254, 240, 138, 0.38)',
+        backWingStroke: 'rgba(244, 114, 182, 0.9)',
+        backWingVein: 'rgba(56, 189, 248, 0.6)',
+        frontWingFill: 'rgba(255, 251, 235, 0.48)',
+        frontWingStroke: 'rgba(103, 232, 249, 0.98)',
+        frontWingVein: 'rgba(244, 114, 182, 0.68)',
+        flameStops: ['#ffffff', '#f472b6', 'rgba(56, 189, 248, 0)'],
+        accentGlow: 'rgba(244, 114, 182, 0.78)'
+      }
+    },
+    {
+      id: 'shai_hulud_aspect',
+      name: 'Sandwurm-Avatar',
+      house: 'Shai-Hulud',
+      rarity: 'mythic',
+      unlockType: 'direct',
+      desc: 'Gehämmertes Urzeit-Bronze & glühendes Melange-Herz — legendärer Wüsten-Geist!',
+      trail: 'worm_avatar',
+      palette: {
+        hullStops: ['#fde68a', '#b45309', '#431407'],
+        hullStroke: '#fbbf24',
+        tailFill: '#78350f',
+        tailStroke: '#f59e0b',
+        bellyColor: '#f97316',
+        bellyHot: '#fef08a',
+        bellyGlow: '#c084fc',
+        canopyStops: ['#fef08a', '#f97316', '#7e22ce'],
+        helmetColor: '#431407',
+        gogglesColor: '#c084fc',
+        backWingFill: 'rgba(251, 146, 60, 0.34)',
+        backWingStroke: 'rgba(192, 132, 252, 0.9)',
+        backWingVein: 'rgba(253, 224, 71, 0.62)',
+        frontWingFill: 'rgba(254, 243, 199, 0.42)',
+        frontWingStroke: 'rgba(251, 191, 36, 0.98)',
+        frontWingVein: 'rgba(168, 85, 247, 0.64)',
+        flameStops: ['#fef9c3', '#c084fc', 'rgba(234, 88, 12, 0)'],
+        accentGlow: 'rgba(251, 146, 60, 0.76)'
+      }
     }
   ];
 
+  // 6 thematic Dune card sets (4 cards each = 24 collectible cards).
+  // Completing a set (4/4) automatically unlocks its rewardSkinId + 40 Solari bonus!
+  const CARD_SETS = [
+    {
+      id: 'sietch_fremen',
+      name: 'Kinder der Wüste',
+      icon: '🏜',
+      accent: '#38bdf8',
+      rewardSkinId: 'fremen',
+      planet: 'arrakis'
+    },
+    {
+      id: 'smugglers_dune',
+      name: 'Schmuggler & Bestien',
+      icon: '🪱',
+      accent: '#f59e0b',
+      rewardSkinId: 'smuggler',
+      planet: 'arrakis'
+    },
+    {
+      id: 'house_atreides',
+      name: 'Haus Atreides',
+      icon: '🌊',
+      accent: '#34d399',
+      rewardSkinId: 'atreides',
+      planet: 'caladan'
+    },
+    {
+      id: 'house_harkonnen',
+      name: 'Haus Harkonnen',
+      icon: '🌑',
+      accent: '#ef4444',
+      rewardSkinId: 'harkonnen',
+      planet: 'giedi_prime'
+    },
+    {
+      id: 'imperium_salusa',
+      name: 'Imperium & Sardaukar',
+      icon: '🔥',
+      accent: '#fb923c',
+      rewardSkinId: 'sardaukar',
+      planet: 'salusa_secundus'
+    },
+    {
+      id: 'sisterhood_guild',
+      name: 'Schwesternschaft & Gilde',
+      icon: '👁',
+      accent: '#c084fc',
+      rewardSkinId: 'bene_gesserit',
+      planet: 'orbit'
+    }
+  ];
+
+  // 24 iconic Dune characters, creatures & artifacts
+  const CARDS = [
+    // Set 1: Kinder der Wüste -> Fremen-Wüstenschatten
+    { id: 'paul_muaddib', name: "Paul Muad'Dib", setId: 'sietch_fremen', kind: 'Figur', rarity: 'epic', icon: '🗡', quote: 'Der Schläfer erwacht.', bgStops: ['#0c4a6e', '#d97706'], accent: '#38bdf8' },
+    { id: 'chani', name: 'Chani', setId: 'sietch_fremen', kind: 'Figur', rarity: 'rare', icon: '🌙', quote: 'Tell me of the waters of your homeworld.', bgStops: ['#1e3a8a', '#92400e'], accent: '#7dd3fc' },
+    { id: 'stilgar', name: 'Stilgar', setId: 'sietch_fremen', kind: 'Figur', rarity: 'common', icon: '🏜', quote: 'Naib von Sietch Tabr.', bgStops: ['#78350f', '#1c1917'], accent: '#fbbf24' },
+    { id: 'muaddib_mouse', name: "Wüstenmaus Muad'Dib", setId: 'sietch_fremen', kind: 'Wesen', rarity: 'common', icon: '🐭', quote: 'Sie erzeugt ihr eigenes Wasser.', bgStops: ['#92400e', '#451a03'], accent: '#fde68a' },
+
+    // Set 2: Schmuggler & Bestien -> Schmuggler-Schrottkiste
+    { id: 'gurney_halleck', name: 'Gurney Halleck', setId: 'smugglers_dune', kind: 'Figur', rarity: 'rare', icon: '🎵', quote: 'Krieger und Baliset-Sänger.', bgStops: ['#7c2d12', '#292524'], accent: '#fb923c' },
+    { id: 'sandtrout', name: 'Sandforelle', setId: 'smugglers_dune', kind: 'Wesen', rarity: 'common', icon: '🦎', quote: 'Lebender Ursprung des Melange.', bgStops: ['#a16207', '#3f2e16'], accent: '#facc15' },
+    { id: 'crysknife', name: 'Krysmesser', setId: 'smugglers_dune', kind: 'Artefakt', rarity: 'common', icon: '🔪', quote: 'Aus dem Zahn eines Shai-Hulud.', bgStops: ['#57534e', '#1c1917'], accent: '#e5e7eb' },
+    { id: 'shai_hulud', name: 'Shai-Hulud', setId: 'smugglers_dune', kind: 'Wesen', rarity: 'epic', icon: '🪱', quote: 'Der Alte Mann der Wüste.', bgStops: ['#b45309', '#2b1608'], accent: '#fde047' },
+
+    // Set 3: Haus Atreides -> Atreides-Falke
+    { id: 'duke_leto', name: 'Herzog Leto', setId: 'house_atreides', kind: 'Figur', rarity: 'rare', icon: '🦅', quote: 'Ein guter Herrscher dient.', bgStops: ['#065f46', '#022c22'], accent: '#34d399' },
+    { id: 'duncan_idaho', name: 'Duncan Idaho', setId: 'house_atreides', kind: 'Figur', rarity: 'rare', icon: '⚔', quote: 'Schwertmeister von Ginaz.', bgStops: ['#047857', '#0f172a'], accent: '#6ee7b7' },
+    { id: 'thufir_hawat', name: 'Thufir Hawat', setId: 'house_atreides', kind: 'Figur', rarity: 'common', icon: '🧠', quote: 'Mentat und Meister der Assassinen.', bgStops: ['#0f766e', '#111827'], accent: '#5eead4' },
+    { id: 'caladan_whale', name: 'Caladan-Leviathan', setId: 'house_atreides', kind: 'Wesen', rarity: 'epic', icon: '🐋', quote: 'Gigant der smaragdenen Tiefen.', bgStops: ['#0284c7', '#064e3b'], accent: '#67e8f9' },
+
+    // Set 4: Haus Harkonnen -> Harkonnen-Hornisse
+    { id: 'baron_harkonnen', name: 'Baron Vladimir', setId: 'house_harkonnen', kind: 'Figur', rarity: 'epic', icon: '👑', quote: 'Mein Arrakis. Meine Düne.', bgStops: ['#7f1d1d', '#09090b'], accent: '#f87171' },
+    { id: 'feyd_rautha', name: 'Feyd-Rautha', setId: 'house_harkonnen', kind: 'Figur', rarity: 'rare', icon: '🗡', quote: 'Duellant der Schwarzen Arena.', bgStops: ['#450a0a', '#18181b'], accent: '#ef4444' },
+    { id: 'glossu_rabban', name: 'Bestie Rabban', setId: 'house_harkonnen', kind: 'Figur', rarity: 'common', icon: '🪓', quote: 'Eiserne Faust über Arrakeen.', bgStops: ['#52525b', '#18181b'], accent: '#fca5a5' },
+    { id: 'hunter_seeker', name: 'Jäger-Sucher', setId: 'house_harkonnen', kind: 'Artefakt', rarity: 'rare', icon: '🎯', quote: 'Tödliche Schwebe-Nadel.', bgStops: ['#991b1b', '#09090b'], accent: '#fb7185' },
+
+    // Set 5: Imperium & Sardaukar -> Sardaukar-Klinge
+    { id: 'emperor_shaddam', name: 'Imperator Shaddam IV.', setId: 'imperium_salusa', kind: 'Figur', rarity: 'epic', icon: '🦁', quote: 'Padischah des Goldenen Löwenthrons.', bgStops: ['#b45309', '#450a0a'], accent: '#fde047' },
+    { id: 'princess_irulan', name: 'Prinzessin Irulan', setId: 'imperium_salusa', kind: 'Figur', rarity: 'rare', icon: '📜', quote: 'Chronistin des Imperiums.', bgStops: ['#9a3412', '#1e293b'], accent: '#fed7aa' },
+    { id: 'sardaukar_bashar', name: 'Sardaukar-Bashar', setId: 'imperium_salusa', kind: 'Figur', rarity: 'rare', icon: '🛡', quote: 'Geschmiedet auf Salusa Secundus.', bgStops: ['#475569', '#0f172a'], accent: '#f8fafc' },
+    { id: 'laza_tiger', name: 'Laza-Tiger', setId: 'imperium_salusa', kind: 'Wesen', rarity: 'epic', icon: '🐅', quote: 'Gezüchtete Bestie des Hofes.', bgStops: ['#ea580c', '#1c1917'], accent: '#fdba74' },
+
+    // Set 6: Schwesternschaft & Gilde -> Bene-Gesserit-Seide
+    { id: 'lady_jessica', name: 'Lady Jessica', setId: 'sisterhood_guild', kind: 'Figur', rarity: 'epic', icon: '🔮', quote: 'Meisterin der Stimme.', bgStops: ['#6b21a8', '#1e1033'], accent: '#e879f9' },
+    { id: 'gaius_mohiam', name: 'Ehrw. Mutter Mohiam', setId: 'sisterhood_guild', kind: 'Figur', rarity: 'rare', icon: '👁', quote: 'Wahrheitssagerin des Imperators.', bgStops: ['#4c1d95', '#09090b'], accent: '#c084fc' },
+    { id: 'gom_jabbar', name: 'Gom Jabbar', setId: 'sisterhood_guild', kind: 'Artefakt', rarity: 'rare', icon: '💉', quote: 'Die Prüfung der Menschlichkeit.', bgStops: ['#581c87', '#18181b'], accent: '#f0abfc' },
+    { id: 'guild_steersman', name: 'Gilden-Navigator', setId: 'sisterhood_guild', kind: 'Wesen', rarity: 'legendary', icon: '🌌', quote: 'Er faltet den Raum mit Melange.', bgStops: ['#312e81', '#0891b2'], accent: '#67e8f9' }
+  ];
+
+  // 6 Packs: 3 Solari Packs + 3 Planet-Resource Packs (Caladan / Giedi Prime / Salusa Secundus)
   const PACKS = [
     {
       id: 'sietch',
-      name: 'Sietch-Pack',
+      name: 'Arrakis-Pack',
+      currency: 'solari',
+      currencyIcon: '◉',
       cost: 60,
-      cardCount: 1,
+      cardCount: 3,
       icon: '🏜',
-      tagline: '1 Sammelkarte • Solider Einstieg',
-      odds: { common: 0.54, rare: 0.30, epic: 0.12, legendary: 0.04 },
+      tagline: '3 Karten • Fokus: Wüsten-Sets • 8 % Direkt-Skin',
+      odds: { common: 0.52, rare: 0.31, epic: 0.14, legendary: 0.03 },
       guarantee: null,
+      directSkinChance: 0.08,
+      directSkinOdds: { rare: 0.55, epic: 0.30, legendary: 0.12, mythic: 0.03 },
+      focusSets: ['sietch_fremen', 'smugglers_dune'],
+      preferredDirectSkin: null,
       accent: '#e8a849'
     },
     {
       id: 'arrakeen',
-      name: 'Arrakeen-Pack',
-      cost: 150,
-      cardCount: 3,
+      name: 'Imperium-Booster',
+      currency: 'solari',
+      currencyIcon: '◉',
+      cost: 160,
+      cardCount: 4,
       icon: '🦅',
-      tagline: '3 Karten • Mind. 1× Selten+',
-      odds: { common: 0.42, rare: 0.34, epic: 0.17, legendary: 0.07 },
+      tagline: '4 Karten (1× Selten+) • Alle Sets • 18 % Direkt-Skin',
+      odds: { common: 0.38, rare: 0.36, epic: 0.19, legendary: 0.07 },
       guarantee: 'rare',
+      directSkinChance: 0.18,
+      directSkinOdds: { rare: 0.42, epic: 0.32, legendary: 0.18, mythic: 0.08 },
+      focusSets: null,
+      preferredDirectSkin: null,
       accent: '#38bdf8'
     },
     {
       id: 'highliner',
-      name: 'Highliner-Pack',
-      cost: 300,
-      cardCount: 3,
+      name: 'Highliner-Tresor',
+      currency: 'solari',
+      currencyIcon: '◉',
+      cost: 320,
+      cardCount: 4,
       icon: '🌌',
-      tagline: '3 Karten • Mind. 1× Episch+ & 22% Legendär',
-      odds: { common: 0.15, rare: 0.33, epic: 0.30, legendary: 0.22 },
+      tagline: '4 Karten (1× Episch+) • 34 % Direkt-Skin (18 % Mythisch)',
+      odds: { common: 0.16, rare: 0.34, epic: 0.31, legendary: 0.19 },
       guarantee: 'epic',
+      directSkinChance: 0.34,
+      directSkinOdds: { rare: 0.22, epic: 0.34, legendary: 0.26, mythic: 0.18 },
+      focusSets: ['sisterhood_guild', 'imperium_salusa'],
+      preferredDirectSkin: null,
       accent: '#c084fc'
+    },
+    {
+      id: 'caladan_pack',
+      name: 'Caladan-Reliktpack',
+      currency: 'caladan',
+      currencyIcon: '💧',
+      cost: 5,
+      cardCount: 3,
+      icon: '🌊',
+      tagline: '3 Karten (1× Selten+) • Fokus: Atreides • 26 % Direkt-Skin',
+      odds: { common: 0.28, rare: 0.40, epic: 0.22, legendary: 0.10 },
+      guarantee: 'rare',
+      directSkinChance: 0.26,
+      directSkinOdds: { rare: 0.45, epic: 0.25, legendary: 0.18, mythic: 0.12 },
+      focusSets: ['house_atreides', 'sisterhood_guild'],
+      preferredDirectSkin: 'caladan_leviathan',
+      accent: '#34d399'
+    },
+    {
+      id: 'giedi_pack',
+      name: 'Giedi-Kriegspack',
+      currency: 'giedi',
+      currencyIcon: '⬢',
+      cost: 5,
+      cardCount: 3,
+      icon: '🌑',
+      tagline: '3 Karten (1× Selten+) • Fokus: Harkonnen • 28 % Direkt-Skin',
+      odds: { common: 0.26, rare: 0.38, epic: 0.25, legendary: 0.11 },
+      guarantee: 'rare',
+      directSkinChance: 0.28,
+      directSkinOdds: { rare: 0.24, epic: 0.44, legendary: 0.18, mythic: 0.14 },
+      focusSets: ['house_harkonnen', 'smugglers_dune'],
+      preferredDirectSkin: 'giedi_eclipse',
+      accent: '#ef4444'
+    },
+    {
+      id: 'salusa_pack',
+      name: 'Salusa-Elitenpack',
+      currency: 'salusa',
+      currencyIcon: '🜂',
+      cost: 5,
+      cardCount: 3,
+      icon: '🔥',
+      tagline: '3 Karten (1× Episch+) • Fokus: Imperium • 36 % Direkt-Skin',
+      odds: { common: 0.14, rare: 0.32, epic: 0.34, legendary: 0.20 },
+      guarantee: 'epic',
+      directSkinChance: 0.36,
+      directSkinOdds: { rare: 0.15, epic: 0.30, legendary: 0.31, mythic: 0.24 },
+      focusSets: ['imperium_salusa', 'sisterhood_guild'],
+      preferredDirectSkin: null,
+      accent: '#fb923c'
     }
   ];
 
@@ -1028,6 +1328,8 @@
         giedi: 0,
         salusa: 0
       },
+      ownedCards: [],
+      foilCards: [],
       missions: generateMissions(3),
       completedMissions: 0,
       muted: false
@@ -1076,6 +1378,18 @@
         salusa: Math.max(0, Math.floor(Number(rawCleared.salusa) || 0))
       };
 
+      const validCardIds = new Set(CARDS.map((c) => c.id));
+      const ownedCardSet = new Set();
+      if (Array.isArray(parsed.ownedCards)) {
+        parsed.ownedCards.forEach((id) => {
+          if (validCardIds.has(id)) ownedCardSet.add(id);
+        });
+      }
+      const ownedCards = Array.from(ownedCardSet);
+      const foilCards = Array.isArray(parsed.foilCards)
+        ? Array.from(new Set(parsed.foilCards.filter((id) => ownedCardSet.has(id))))
+        : [];
+
       const validMissionIds = new Set(MISSION_TEMPLATES.map((m) => m.id));
       const missions = [];
       const seenMissionIds = new Set();
@@ -1123,6 +1437,8 @@
         selectedPlanet: 'arrakis',
         resources,
         stagesCleared,
+        ownedCards,
+        foilCards,
         missions,
         completedMissions: Math.max(0, Number(parsed.completedMissions) || 0),
         muted: Boolean(parsed.muted)
@@ -1130,6 +1446,14 @@
     } catch {
       return base;
     }
+  }
+
+  function getCardById(id) {
+    return CARDS.find((c) => c.id === id) || null;
+  }
+
+  function getCardSetById(id) {
+    return CARD_SETS.find((s) => s.id === id) || null;
   }
 
   function persistSave(save) {
@@ -1154,10 +1478,14 @@
   window.TG.CODEX = CODEX;
   window.TG.SKIN_RARITIES = SKIN_RARITIES;
   window.TG.SKINS = SKINS;
+  window.TG.CARD_SETS = CARD_SETS;
+  window.TG.CARDS = CARDS;
   window.TG.PACKS = PACKS;
   window.TG.MISSION_TEMPLATES = MISSION_TEMPLATES;
   window.TG.generateMissions = generateMissions;
   window.TG.getSkinById = getSkinById;
+  window.TG.getCardById = getCardById;
+  window.TG.getCardSetById = getCardSetById;
   window.TG.defaultSave = defaultSave;
   window.TG.loadSave = loadSave;
   window.TG.persistSave = persistSave;

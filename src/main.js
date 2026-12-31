@@ -1,5 +1,5 @@
 (function () {
-  const { CONFIG, UPGRADES, CODEX, SKIN_RARITIES, SKINS, PACKS, MISSION_TEMPLATES, PLANETS, getUpgradeCost, Game, Renderer, Audio } = window.TG;
+  const { CONFIG, UPGRADES, CODEX, SKIN_RARITIES, SKINS, CARD_SETS, CARDS, PACKS, MISSION_TEMPLATES, PLANETS, getUpgradeCost, getCardSetById, getSkinById, Game, Renderer, Audio } = window.TG;
 
   const canvas = document.getElementById('game-canvas');
   const renderer = new Renderer(canvas);
@@ -87,17 +87,23 @@
 
   const elHangarModal = document.getElementById('hangar-modal');
   const elHangarWallet = document.getElementById('hangar-wallet');
+  const elHangarResBar = document.getElementById('hangar-res-bar');
+  const elHangarCardCount = document.getElementById('hangar-card-count');
   const elHangarSkinCount = document.getElementById('hangar-skin-count');
   const elHangarTabs = Array.from(document.querySelectorAll('.hangar-tab'));
   const elHangarTabPacks = document.getElementById('hangar-tab-packs');
+  const elHangarTabCollection = document.getElementById('hangar-tab-collection');
   const elHangarTabSkins = document.getElementById('hangar-tab-skins');
   const elHangarTabMissions = document.getElementById('hangar-tab-missions');
+  const elCollectionSets = document.getElementById('collection-sets');
   const elPacksView = document.getElementById('packs-view');
-  const elPacksGrid = document.getElementById('packs-grid');
+  const elSolariPacksGrid = document.getElementById('solari-packs-grid');
+  const elPlanetPacksGrid = document.getElementById('planet-packs-grid');
   const elPackRevealStage = document.getElementById('pack-reveal-stage');
   const elRevealTitle = document.getElementById('reveal-title');
   const elRevealSub = document.getElementById('reveal-sub');
   const elRevealCardsRow = document.getElementById('reveal-cards-row');
+  const elRevealSetUnlock = document.getElementById('reveal-set-unlock');
   const elRevealSummary = document.getElementById('reveal-summary');
   const elBtnRevealBack = document.getElementById('btn-reveal-back');
   const elBtnRevealAgain = document.getElementById('btn-reveal-again');
@@ -133,8 +139,7 @@
   }
 
   function hasAffordablePack(game) {
-    const cheapest = Math.min(...PACKS.map((p) => p.cost));
-    return (game.save.solari || 0) >= cheapest;
+    return PACKS.some((p) => (typeof game.canAffordPack === 'function' ? game.canAffordPack(p.id) : (game.save.solari || 0) >= p.cost));
   }
 
   function renderUpgradeCards(container, game) {
@@ -216,75 +221,123 @@
     flipTimers = [];
   }
 
+  function renderHangarResources(game) {
+    if (!elHangarResBar) return;
+    const res = (game.save && game.save.resources) || { caladan: 0, giedi: 0, salusa: 0 };
+    const items = [
+      { key: 'caladan', icon: '💧', accent: '#38bdf8' },
+      { key: 'giedi', icon: '⬢', accent: '#f87171' },
+      { key: 'salusa', icon: '🜂', accent: '#fb923c' }
+    ];
+    elHangarResBar.innerHTML = items
+      .map((i) => `<span class="hangar-res-chip" style="--res-accent:${i.accent}">${i.icon} <strong>${res[i.key] || 0}</strong></span>`)
+      .join('');
+    if (elHangarCardCount) {
+      const ownedCards = Array.isArray(game.save.ownedCards) ? game.save.ownedCards.length : 0;
+      elHangarCardCount.textContent = `${ownedCards}/${CARDS.length}`;
+    }
+  }
+
   function switchHangarTab(tabName) {
     elHangarTabs.forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.tab === tabName);
     });
     elHangarTabPacks.classList.toggle('hidden', tabName !== 'packs');
+    if (elHangarTabCollection) elHangarTabCollection.classList.toggle('hidden', tabName !== 'collection');
     elHangarTabSkins.classList.toggle('hidden', tabName !== 'skins');
     elHangarTabMissions.classList.toggle('hidden', tabName !== 'missions');
     if (game) {
+      renderHangarResources(game);
       if (tabName === 'packs') renderPacks(game);
+      if (tabName === 'collection') renderCollection(game);
       if (tabName === 'skins') renderSkins(game);
       if (tabName === 'missions') renderMissions(game);
     }
   }
 
-  function renderPacks(game) {
-    elPacksGrid.innerHTML = '';
-    const solari = game.save.solari || 0;
-    PACKS.forEach((pack) => {
-      const canBuy = solari >= pack.cost;
-      const card = document.createElement('div');
-      card.className = 'pack-card' + (canBuy ? ' affordable' : '');
-      card.style.setProperty('--pack-accent', pack.accent);
-      const odds = pack.odds || {};
-      card.innerHTML = `
-        <div>
-          <div class="pack-icon-wrap">${pack.icon}</div>
-          <div class="pack-name">${pack.name}</div>
-          <div class="pack-tagline">${pack.tagline}</div>
-          <div class="pack-odds">
-            <span class="odds-chip">Gew. ${Math.round((odds.common || 0) * 100)}%</span>
-            <span class="odds-chip rare">Selten ${Math.round((odds.rare || 0) * 100)}%</span>
-            <span class="odds-chip epic">Episch ${Math.round((odds.epic || 0) * 100)}%</span>
-            <span class="odds-chip legendary">Leg. ${Math.round((odds.legendary || 0) * 100)}%</span>
-          </div>
+  function _buildPackCard(pack, game) {
+    const canBuy = game.canAffordPack(pack.id);
+    const cur = pack.currency || 'solari';
+    const curIcon = pack.currencyIcon || '◉';
+    const isPlanet = cur !== 'solari';
+    const card = document.createElement('div');
+    card.className = 'pack-card' + (isPlanet ? ' planet-pack' : '') + (canBuy ? ' affordable' : '');
+    card.style.setProperty('--pack-accent', pack.accent);
+    const odds = pack.odds || {};
+    const dOdds = pack.directSkinOdds || {};
+    const directPct = Math.round((pack.directSkinChance || 0) * 100);
+    card.innerHTML = `
+      <div>
+        <div class="pack-icon-wrap">${pack.icon}</div>
+        <div class="pack-name">${pack.name}</div>
+        <div class="pack-tagline">${pack.tagline}</div>
+        <div class="pack-odds">
+          <span class="odds-chip">Gew. ${Math.round((odds.common || 0) * 100)}%</span>
+          <span class="odds-chip rare">Selten ${Math.round((odds.rare || 0) * 100)}%</span>
+          <span class="odds-chip epic">Episch ${Math.round((odds.epic || 0) * 100)}%</span>
+          <span class="odds-chip legendary">Leg. ${Math.round((odds.legendary || 0) * 100)}%</span>
         </div>
-        <button class="pack-buy-btn" type="button" ${canBuy ? '' : 'disabled'}>
-          ${canBuy ? `ÖFFNEN • ◉ ${pack.cost}` : `BENÖTIGT ◉ ${pack.cost}`}
-        </button>
-      `;
-      const btn = card.querySelector('.pack-buy-btn');
-      btn.addEventListener('click', () => {
-        Audio.unlock();
-        const result = game.openPack(pack.id);
-        if (result) {
-          lastOpenedPackId = pack.id;
-          showPackReveal(result, game);
+        ${
+          directPct > 0
+            ? `<div class="pack-direct-tag">⚡ ${directPct}% Direkt-Skin (✦ ${Math.round((dOdds.mythic || 0) * 100)}% Mythisch)</div>`
+            : ''
         }
-      });
-      elPacksGrid.appendChild(card);
+      </div>
+      <button class="pack-buy-btn currency-${cur}" type="button" ${canBuy ? '' : 'disabled'}>
+        ${canBuy ? `ÖFFNEN • ${curIcon} ${pack.cost}` : `BENÖTIGT ${curIcon} ${pack.cost}`}
+      </button>
+    `;
+    const btn = card.querySelector('.pack-buy-btn');
+    btn.addEventListener('click', () => {
+      Audio.unlock();
+      const result = game.openPack(pack.id);
+      if (result) {
+        lastOpenedPackId = pack.id;
+        showPackReveal(result, game);
+      }
     });
+    return card;
+  }
+
+  function renderPacks(game) {
+    renderHangarResources(game);
+    if (elSolariPacksGrid) {
+      elSolariPacksGrid.innerHTML = '';
+      PACKS.filter((p) => (p.currency || 'solari') === 'solari').forEach((pack) => {
+        elSolariPacksGrid.appendChild(_buildPackCard(pack, game));
+      });
+    }
+    if (elPlanetPacksGrid) {
+      elPlanetPacksGrid.innerHTML = '';
+      PACKS.filter((p) => (p.currency || 'solari') !== 'solari').forEach((pack) => {
+        elPlanetPacksGrid.appendChild(_buildPackCard(pack, game));
+      });
+    }
   }
 
   function showPackReveal(result, game) {
     clearFlipTimers();
+    renderHangarResources(game);
     elPacksView.classList.add('hidden');
     elPackRevealStage.classList.remove('hidden');
     elRevealTitle.textContent = `${result.pack.icon} ${result.pack.name} geöffnet!`;
     elRevealSub.textContent = 'Tippe auf eine Karte, um sie sofort umzudrehen.';
     elRevealCardsRow.innerHTML = '';
+    if (elRevealSetUnlock) {
+      elRevealSetUnlock.innerHTML = '';
+      elRevealSetUnlock.classList.add('hidden');
+    }
     elRevealSummary.classList.add('hidden');
 
-    const canBuyAgain = (game.save.solari || 0) >= result.pack.cost;
+    const curIcon = result.pack.currencyIcon || '◉';
+    const canBuyAgain = game.canAffordPack(result.pack.id);
     elBtnRevealAgain.disabled = !canBuyAgain;
     elBtnRevealAgain.textContent = canBuyAgain
-      ? `Nochmal öffnen (◉ ${result.pack.cost})`
-      : `Zu wenig Solari (◉ ${result.pack.cost})`;
+      ? `Nochmal öffnen (${curIcon} ${result.pack.cost})`
+      : `Zu wenig ${curIcon} (${curIcon} ${result.pack.cost})`;
 
     const updateEquipButtons = () => {
-      elRevealCardsRow.querySelectorAll('.reveal-equip-btn').forEach((btn) => {
+      elPackRevealStage.querySelectorAll('.reveal-equip-btn').forEach((btn) => {
         const sid = btn.dataset.skinId;
         const equipped = game.save.equippedSkin === sid;
         btn.classList.toggle('equipped', equipped);
@@ -293,53 +346,91 @@
       });
     };
 
-    const cardEls = [];
-    result.cards.forEach((c, idx) => {
+    result.cards.forEach((entry, idx) => {
       const wrap = document.createElement('div');
       wrap.className = 'flip-card';
 
-      const statusLabel =
-        c.status === 'new'
-          ? 'NEU!'
-          : c.status === 'foil'
-            ? `★ FOIL! +${c.refund} ◉`
-            : `DUPLIKAT +${c.refund} ◉`;
-      const isEquipped = game.save.equippedSkin === c.skin.id;
+      if (entry.entryType === 'skin') {
+        const skin = entry.skin;
+        const isMythic = skin.rarity === 'mythic';
+        const statusLabel =
+          entry.status === 'new'
+            ? isMythic
+              ? '✦ MYTHISCHER SKIN!'
+              : '⚡ DIREKT-SKIN!'
+            : entry.status === 'foil'
+              ? `★ FOIL! +${entry.refund} ◉`
+              : `DUPLIKAT +${entry.refund} ◉`;
+        const isEquipped = game.save.equippedSkin === skin.id;
 
-      wrap.innerHTML = `
-        <div class="flip-card-inner">
-          <div class="flip-card-face flip-card-back">
-            <div class="flip-card-back-emblem">${result.pack.icon}</div>
-            <div class="flip-card-back-label">THOPTER</div>
-          </div>
-          <div class="flip-card-face flip-card-front rarity-${c.skin.rarity}${c.isFoil ? ' is-foil' : ''}">
-            <span class="card-status-badge ${c.status}">${statusLabel}</span>
-            <canvas class="reveal-skin-canvas"></canvas>
-            <div>
-              <div class="reveal-skin-name">${c.skin.name}</div>
-              <div class="reveal-skin-meta">
-                <span style="color:${c.rarityInfo.color}">${c.rarityInfo.label}</span>
-                <span>${c.skin.house}</span>
-              </div>
+        wrap.innerHTML = `
+          <div class="flip-card-inner">
+            <div class="flip-card-face flip-card-back">
+              <div class="flip-card-back-emblem">${result.pack.icon}</div>
+              <div class="flip-card-back-label">DIREKT-DROP</div>
             </div>
-            <button class="reveal-equip-btn${isEquipped ? ' equipped' : ''}" type="button" data-skin-id="${c.skin.id}" ${isEquipped ? 'disabled' : ''}>
-              ${isEquipped ? '✓ AUSGERÜSTET' : 'AUSRÜSTEN'}
-            </button>
+            <div class="flip-card-face flip-card-front rarity-${skin.rarity}${entry.isFoil ? ' is-foil' : ''}">
+              <span class="card-status-badge ${entry.status === 'new' ? 'direct-skin' : entry.status}">${statusLabel}</span>
+              <canvas class="reveal-skin-canvas"></canvas>
+              <div>
+                <div class="reveal-skin-name">${skin.name}</div>
+                <div class="reveal-skin-meta">
+                  <span style="color:${entry.rarityInfo.color}">${entry.rarityInfo.label}</span>
+                  <span>${skin.house}</span>
+                </div>
+              </div>
+              <button class="reveal-equip-btn${isEquipped ? ' equipped' : ''}" type="button" data-skin-id="${skin.id}" ${isEquipped ? 'disabled' : ''}>
+                ${isEquipped ? '✓ AUSGERÜSTET' : 'AUSRÜSTEN'}
+              </button>
+            </div>
           </div>
-        </div>
-      `;
+        `;
+        const previewCanvas = wrap.querySelector('.reveal-skin-canvas');
+        Renderer.drawSkinPreview(previewCanvas, skin, entry.isFoil, false);
 
-      const previewCanvas = wrap.querySelector('.reveal-skin-canvas');
-      Renderer.drawSkinPreview(previewCanvas, c.skin, c.isFoil, false);
+        const equipBtn = wrap.querySelector('.reveal-equip-btn');
+        equipBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (game.equipSkin(skin.id)) {
+            updateEquipButtons();
+            renderSkins(game);
+            renderCollection(game);
+          }
+        });
+      } else {
+        const c = entry.card;
+        const set = getCardSetById(c.setId);
+        const prog = set ? game.getSetProgress(set.id) : { owned: 0, total: 4 };
+        const statusLabel =
+          entry.status === 'new'
+            ? 'NEU!'
+            : entry.status === 'foil'
+              ? `★ FOIL! +${entry.refund} ◉`
+              : `DUPLIKAT +${entry.refund} ◉`;
 
-      const equipBtn = wrap.querySelector('.reveal-equip-btn');
-      equipBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        if (game.equipSkin(c.skin.id)) {
-          updateEquipButtons();
-          renderSkins(game);
-        }
-      });
+        wrap.innerHTML = `
+          <div class="flip-card-inner">
+            <div class="flip-card-face flip-card-back">
+              <div class="flip-card-back-emblem">${result.pack.icon}</div>
+              <div class="flip-card-back-label">DUNE-KARTE</div>
+            </div>
+            <div class="flip-card-face flip-card-front rarity-${c.rarity}${entry.isFoil ? ' is-foil' : ''}">
+              <span class="card-status-badge ${entry.status}">${statusLabel}</span>
+              <canvas class="reveal-card-canvas"></canvas>
+              <div>
+                <div class="reveal-skin-name">${c.name}</div>
+                <div class="reveal-skin-meta">
+                  <span style="color:${entry.rarityInfo.color}">${entry.rarityInfo.label}</span>
+                  <span>${c.kind}</span>
+                </div>
+              </div>
+              <div class="reveal-card-kind">${set ? `${set.icon} ${set.name} • ${prog.owned}/${prog.total}` : c.kind}</div>
+            </div>
+          </div>
+        `;
+        const artCanvas = wrap.querySelector('.reveal-card-canvas');
+        Renderer.drawCardArt(artCanvas, c, entry.isFoil, false);
+      }
 
       const flipCard = () => {
         if (!wrap.classList.contains('flipped')) {
@@ -349,17 +440,45 @@
       };
       wrap.addEventListener('click', flipCard);
       elRevealCardsRow.appendChild(wrap);
-      cardEls.push(flipCard);
 
-      const tId = setTimeout(flipCard, 240 + idx * 320);
+      const tId = setTimeout(flipCard, 200 + idx * 240);
       flipTimers.push(tId);
     });
+
+    // Show Set-Completion Skin unlock celebration banner!
+    if (elRevealSetUnlock && Array.isArray(result.unlockedSets) && result.unlockedSets.length > 0) {
+      result.unlockedSets.forEach((u) => {
+        const isEquipped = game.save.equippedSkin === u.skin.id;
+        const banner = document.createElement('div');
+        banner.className = 'reveal-set-banner';
+        banner.innerHTML = `
+          <div class="reveal-set-banner-text">
+            <strong>🎉 SET KOMPLETT: ${u.set.icon} ${u.set.name}!</strong>
+            <span>Skin freigeschaltet: <b>${u.skin.name}</b>${u.isFoil ? ' ★ FOIL' : ''}${u.bonusSolari > 0 ? ` • +${u.bonusSolari} ◉` : ''}</span>
+          </div>
+          <button class="reveal-equip-btn${isEquipped ? ' equipped' : ''}" type="button" data-skin-id="${u.skin.id}" ${isEquipped ? 'disabled' : ''}>
+            ${isEquipped ? '✓ AUSGERÜSTET' : 'AUSRÜSTEN'}
+          </button>
+        `;
+        const bBtn = banner.querySelector('.reveal-equip-btn');
+        bBtn.addEventListener('click', () => {
+          if (game.equipSkin(u.skin.id)) {
+            updateEquipButtons();
+            renderSkins(game);
+            renderCollection(game);
+          }
+        });
+        elRevealSetUnlock.appendChild(banner);
+      });
+      elRevealSetUnlock.classList.remove('hidden');
+    }
 
     const newCount = result.cards.filter((c) => c.status === 'new').length;
     const foilCount = result.cards.filter((c) => c.status === 'foil').length;
     const parts = [];
-    if (newCount > 0) parts.push(`${newCount}× neu freigeschaltet`);
+    if (newCount > 0) parts.push(`${newCount}× neu`);
     if (foilCount > 0) parts.push(`${foilCount}× Foil-Upgrade`);
+    if (result.setBonusSolari > 0) parts.push(`+${result.setBonusSolari} ◉ Set-Bonus`);
     if (result.totalRefund > 0) parts.push(`+◉ ${result.totalRefund} erstattet`);
     if (parts.length > 0) {
       elRevealSummary.textContent = parts.join(' • ');
@@ -367,7 +486,88 @@
     }
 
     renderPacks(game);
+    renderCollection(game);
     renderSkins(game);
+  }
+
+  function renderCollection(game) {
+    if (!elCollectionSets) return;
+    elCollectionSets.innerHTML = '';
+    const ownedCards = Array.isArray(game.save.ownedCards) ? game.save.ownedCards.length : 0;
+    if (elHangarCardCount) elHangarCardCount.textContent = `${ownedCards}/${CARDS.length}`;
+
+    CARD_SETS.forEach((set) => {
+      const prog = game.getSetProgress(set.id);
+      const rewardSkin = getSkinById(set.rewardSkinId);
+      const pct = prog.total > 0 ? Math.round((prog.owned / prog.total) * 100) : 0;
+      const isEquipped = rewardSkin && game.save.equippedSkin === rewardSkin.id;
+
+      const block = document.createElement('div');
+      block.className = 'set-block' + (prog.completed ? ' completed' : '');
+      block.style.setProperty('--set-accent', set.accent);
+
+      block.innerHTML = `
+        <div class="set-block-head">
+          <div class="set-block-title">
+            <span class="set-icon">${set.icon}</span>
+            <div>
+              <strong>${set.name}</strong>
+              <span class="set-progress-text">${prog.owned}/${prog.total} Karten${prog.foil > 0 ? ` • ${prog.foil}★` : ''}${prog.completed ? ' • ✓ KOMPLETT!' : ''}</span>
+              <div class="set-progress-track"><div class="set-progress-fill" style="width:${pct}%"></div></div>
+            </div>
+          </div>
+          <div class="set-reward-chip">
+            <canvas class="set-reward-canvas"></canvas>
+            <div>
+              <div style="font-weight:900;font-size:10.5px;">${rewardSkin ? rewardSkin.name : ''}</div>
+              <div style="font-size:9.5px;color:var(--muted);">${prog.skinUnlocked ? 'Freigeschaltet!' : 'Belohnung bei 4/4 (+40 ◉)'}</div>
+            </div>
+            ${
+              prog.skinUnlocked && rewardSkin
+                ? `<button class="skin-equip-btn${isEquipped ? ' equipped' : ''}" type="button" data-skin-id="${rewardSkin.id}" ${isEquipped ? 'disabled' : ''}>${isEquipped ? '✓ AKTIV' : 'AUSRÜSTEN'}</button>`
+                : ''
+            }
+          </div>
+        </div>
+        <div class="set-cards-row"></div>
+      `;
+
+      const rewardCanvas = block.querySelector('.set-reward-canvas');
+      if (rewardSkin) {
+        Renderer.drawSkinPreview(rewardCanvas, rewardSkin, game.isSkinFoil(rewardSkin.id), !prog.skinUnlocked);
+      }
+      const eqBtn = block.querySelector('.skin-equip-btn');
+      if (eqBtn && rewardSkin && !isEquipped) {
+        eqBtn.addEventListener('click', () => {
+          if (game.equipSkin(rewardSkin.id)) {
+            renderCollection(game);
+            renderSkins(game);
+          }
+        });
+      }
+
+      const row = block.querySelector('.set-cards-row');
+      CARDS.filter((c) => c.setId === set.id).forEach((card) => {
+        const owned = game.isCardOwned(card.id);
+        const isFoil = owned && game.isCardFoil(card.id);
+        const rInfo = SKIN_RARITIES[card.rarity] || SKIN_RARITIES.common;
+        const el = document.createElement('div');
+        el.className = 'album-card rarity-' + card.rarity + (owned ? ' owned' : ' locked') + (isFoil ? ' is-foil' : '');
+        el.innerHTML = `
+          <canvas class="album-card-canvas"></canvas>
+          <div class="album-card-meta">
+            <span style="color:${rInfo.color}">${rInfo.label}</span>
+            <span>${isFoil ? '★ ' : ''}${card.kind}</span>
+          </div>
+          <div class="album-card-name" title="${owned ? card.name : 'Unbekannte Karte'}">${owned ? card.name : '???'}</div>
+          <div class="album-card-quote">${owned ? `„${card.quote}“` : 'In Packs entdecken'}</div>
+        `;
+        Renderer.drawCardArt(el.querySelector('.album-card-canvas'), card, isFoil, !owned);
+        row.appendChild(el);
+      });
+
+      elCollectionSets.appendChild(block);
+    });
   }
 
   function renderSkins(game) {
@@ -382,6 +582,21 @@
       const isFoil = owned && game.isSkinFoil(skin.id);
       const equipped = owned && game.save.equippedSkin === skin.id;
       const rInfo = SKIN_RARITIES[skin.rarity] || SKIN_RARITIES.common;
+      const set = skin.setId ? getCardSetById(skin.setId) : null;
+      const setProg = set ? game.getSetProgress(set.id) : null;
+
+      let unlockHint = 'Starter-Thopter';
+      let lockBtnLabel = '🔒 GESPERRT';
+      if (skin.unlockType === 'set' && set && setProg) {
+        unlockHint = `📖 Set: ${set.name} (${setProg.owned}/${setProg.total})`;
+        lockBtnLabel = `📖 SET ${setProg.owned}/${setProg.total}`;
+      } else if (skin.unlockType === 'direct') {
+        unlockHint =
+          skin.rarity === 'mythic'
+            ? '✦ Sehr seltener Mythisch-Direkt-Drop!'
+            : `⚡ Direkt-Drop in Packs (${rInfo.label})`;
+        lockBtnLabel = skin.rarity === 'mythic' ? '✦ MYTHISCH' : '⚡ DIREKT-DROP';
+      }
 
       const card = document.createElement('div');
       card.className =
@@ -394,12 +609,12 @@
             <span class="rarity-pill" style="color:${rInfo.color}">${rInfo.label}</span>
             ${isFoil ? '<span class="foil-badge">★ FOIL</span>' : ''}
           </div>
-          <div class="skin-name">${owned ? skin.name : 'Unbekannter Skin'}</div>
-          <div class="skin-house">${owned ? skin.house : 'Aus Karten-Packs'}</div>
-          <div class="skin-desc">${owned ? skin.desc : 'Öffne Packs im Hangar, um diesen Ornithopter-Skin zu entdecken.'}</div>
+          <div class="skin-name">${owned ? skin.name : skin.unlockType === 'direct' ? 'Geheimer Direkt-Skin' : skin.name}</div>
+          <div class="skin-house">${skin.house}</div>
+          ${owned ? `<div class="skin-desc">${skin.desc}</div>` : `<div class="skin-unlock-hint${skin.rarity === 'mythic' ? ' mythic' : ''}">${unlockHint}</div>`}
         </div>
         <button class="skin-equip-btn${equipped ? ' equipped' : ''}" type="button" ${!owned || equipped ? 'disabled' : ''}>
-          ${equipped ? '✓ AKTIV' : owned ? 'AUSRÜSTEN' : '🔒 IN PACKS'}
+          ${equipped ? '✓ AKTIV' : owned ? 'AUSRÜSTEN' : lockBtnLabel}
         </button>
       `;
 
@@ -410,6 +625,7 @@
         card.querySelector('.skin-equip-btn').addEventListener('click', () => {
           if (game.equipSkin(skin.id)) {
             renderSkins(game);
+            renderCollection(game);
           }
         });
       }
@@ -769,6 +985,10 @@
     if (elBadgeSummaryPack) elBadgeSummaryPack.classList.toggle('hidden', !packAvail);
     if (elSkinCounter) elSkinCounter.textContent = `${ownedSkinCount}/${SKINS.length}`;
     if (elHangarSkinCount) elHangarSkinCount.textContent = `${ownedSkinCount}/${SKINS.length}`;
+    if (elHangarCardCount) {
+      const ownedCardsCount = Array.isArray(game.save.ownedCards) ? game.save.ownedCards.length : 0;
+      elHangarCardCount.textContent = `${ownedCardsCount}/${CARDS.length}`;
+    }
     elBadgeUpgradeAvail.classList.toggle('hidden', !hasAffordableUpgrade(game));
     elCodexCounter.textContent = `${game.save.codex.length}/${CODEX.length}`;
 
@@ -807,6 +1027,7 @@
       renderSummaryMissions(game);
       renderUpgradeCards(elSumUpgrades, game);
       renderResourceBar(game);
+      renderHangarResources(game);
       elSummaryModal.classList.remove('hidden');
       elTouchControls.classList.add('hidden');
     } else if (reason === 'reset') {
@@ -814,11 +1035,13 @@
       renderUpgradeCards(elWorkshopUpgrades, game);
       renderCodex(game);
       renderPacks(game);
+      renderCollection(game);
       renderSkins(game);
       renderMissions(game);
       renderResourceBar(game);
-    } else if (reason === 'planet' || reason === 'warp' || reason === 'save') {
+    } else if (reason === 'planet' || reason === 'warp' || reason === 'save' || reason === 'pack') {
       renderResourceBar(game);
+      renderHangarResources(game);
     }
   }
 
@@ -1148,6 +1371,7 @@
       renderUpgradeCards(elSumUpgrades, game);
       renderCodex(game);
       renderPacks(game);
+      renderCollection(game);
       renderSkins(game);
       renderMissions(game);
       renderResourceBar(game);
